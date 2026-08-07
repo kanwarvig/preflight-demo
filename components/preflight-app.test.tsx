@@ -12,7 +12,7 @@ describe("PreflightApp browser surface", () => {
     expect(screen.getByText("Export-derived")).toBeInTheDocument();
     expect(screen.getByText("Source-artwork only")).toBeInTheDocument();
     expect(screen.getByText("BioRender concept")).toBeInTheDocument();
-    expect(screen.getByText("Primary-source verified")).toBeInTheDocument();
+    expect(screen.getByText("Source-backed rules")).toBeInTheDocument();
   });
 
   it("opens the file chooser from the visible action", () => {
