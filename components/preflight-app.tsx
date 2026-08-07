@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { analyzeImage, createSampleFile, type ImageAnalysis } from "@/lib/image-analysis";
-import { buildChecks, effectiveDpi, getExtension, JOURNALS, prioritizeChecks, summarizeChecks, type CheckResult, type FigureType } from "@/lib/preflight";
+import { buildChecks, effectiveDpi, getExtension, JOURNALS, prioritizeChecks, summarizeChecks, type CheckResult, type FigureType, type Journal } from "@/lib/preflight";
 import { cn } from "@/lib/utils";
 
 type FigureRecord = { id: string; fileName: string; analysis: ImageAnalysis; figureType: FigureType; widthMm: number; confirmed: string[] };
@@ -47,25 +47,109 @@ function FigureRail({ figures, selectedId, journalId, onSelect, onRemove }: { fi
   return <Card className="overflow-hidden border-slate-200 shadow-none"><CardHeader className="border-b bg-slate-50/70"><div className="flex items-center justify-between"><div><CardTitle className="text-base">Manuscript set</CardTitle><CardDescription>{figures.length} figure{figures.length === 1 ? "" : "s"} tracked</CardDescription></div><Badge variant="outline">Local</Badge></div></CardHeader><CardContent className="p-2"><div className="space-y-1">{figures.map((figure, index) => { const summary = summarizeChecks(fileChecks(figure, journalId)); return <button key={figure.id} onClick={() => onSelect(figure.id)} className={cn("grid w-full grid-cols-[42px_1fr_auto] items-center gap-3 rounded-lg p-2 text-left transition", selectedId === figure.id ? "bg-slate-900 text-white" : "hover:bg-slate-100")}><span className="grid size-10 place-items-center rounded-md bg-white/10 font-mono text-xs">F{index + 1}</span><span className="min-w-0"><span className="block truncate text-sm font-medium">{figure.fileName}</span><span className={cn("text-xs", selectedId === figure.id ? "text-slate-400" : "text-slate-500")}>{summary.blockers ? `${summary.blockers} blockers` : "No measured blockers"}</span></span><span className={cn("font-mono text-xs font-semibold", summary.blockers ? "text-red-400" : "text-emerald-500")}>{summary.score}%</span></button>; })}</div>{figures.length > 0 && selectedId && <Button variant="ghost" size="sm" className="mt-2 w-full text-slate-500" onClick={() => onRemove(selectedId)}><Trash2 className="size-4" /> Remove selected</Button>}</CardContent></Card>;
 }
 
-function Comparison({ figure, checks, targetDpi }: { figure: FigureRecord; checks: CheckResult[]; targetDpi: number }) {
+function Comparison({ figure, checks, journal }: { figure: FigureRecord; checks: CheckResult[]; journal: Journal }) {
   const currentDpi = Math.round(effectiveDpi(figure.analysis.width, figure.widthMm));
-  const journalVerified = !checks.some((check) => check.id === "resolution" && check.detail.startsWith("Planning comparison only"));
+  const journalVerified = journal.verified;
   const byId = (id: string) => checks.find((check) => check.id === id);
   const resolution = byId("resolution");
+  const width = byId("width");
   const format = byId("format");
   const color = byId("color");
   const colorMode = byId("color-mode");
   const typography = byId("typography");
   const rows = [
-    { label: "Resolution", current: `${currentDpi} dpi`, target: `${targetDpi} dpi at final size`, status: resolution?.status ?? "warn", why: resolution?.status === "fail" ? "Too few pixels for the selected placement width." : journalVerified ? "Measured from the uploaded export at the chosen width." : "A planning comparison only; the publisher rule still needs confirmation." },
-    { label: "Placement width", current: `${figure.widthMm} mm`, target: "Selected profile width", status: journalVerified ? "pass" : "warn", why: journalVerified ? "The figure is being evaluated at this final placement width." : "This width comes from the planning baseline, not a confirmed publisher rule." },
-    { label: "Export format", current: getExtension(figure.fileName).toUpperCase() || "Unknown", target: format?.detail.replace(/^Accepted formats: /, "") ?? "Confirm format", status: format?.status ?? "warn", why: format?.status === "fail" ? "The file type is outside the selected profile's listed production formats." : journalVerified ? "The file extension was read from the uploaded export." : "The listed formats are advisory until the journal guidance is confirmed." },
-    { label: "Color separation", current: color?.value ?? "Unknown", target: "Distinct visual cues", status: color?.status ?? "warn", why: color?.status === "fail" ? "A dominant color pair becomes hard to distinguish in the simulation." : "This is a screen-based color accessibility check, not a publisher color-profile check." },
-    { label: "Color mode", current: "Not readable from this preview", target: colorMode?.value ?? "Confirm RGB/CMYK", status: "warn", why: "The browser cannot reliably read the production file's embedded color profile." },
-    { label: "Text and editability", current: "Not readable from this preview", target: typography?.value ?? "Confirm source artwork", status: "warn", why: "Open the original artwork to confirm fonts, strokes, and editable elements." },
+    {
+      label: "Resolution",
+      current: `${currentDpi} dpi`,
+      target: `${journal.dpi[figure.figureType]} dpi at final size`,
+      status: resolution?.status ?? "warn",
+      why: resolution?.status === "fail" ? "Too few pixels for the selected placement width." : journalVerified ? "Measured from the uploaded export at the chosen width." : "A planning comparison only; the publisher rule still needs confirmation.",
+    },
+    {
+      label: "Placement width",
+      current: `${figure.widthMm} mm`,
+      target: journal.widthRule.label,
+      status: width?.status ?? "warn",
+      why: width?.action ?? "Confirm the final placement width.",
+    },
+    {
+      label: "Export format",
+      current: getExtension(figure.fileName).toUpperCase() || "Unknown",
+      target: format?.detail.replace(/^Accepted formats: /, "") ?? "Confirm format",
+      status: format?.status ?? "warn",
+      why: format?.status === "fail" ? "The file type is outside the selected profile's listed production formats." : journalVerified ? "The file extension was read from the uploaded export." : "The listed formats are advisory until the journal guidance is confirmed.",
+    },
+    {
+      label: "Color separation",
+      current: color?.value ?? "Unknown",
+      target: "Distinct visual cues",
+      status: color?.status ?? "warn",
+      why: color?.status === "fail" ? "A dominant color pair becomes hard to distinguish in the simulation." : "This is a screen-based color accessibility check, not a publisher color-profile check.",
+    },
+    {
+      label: "Color mode",
+      current: "Not readable from this preview",
+      target: colorMode?.value ?? "Confirm RGB/CMYK",
+      status: "warn",
+      why: "The browser cannot reliably read the production file's embedded color profile.",
+    },
+    {
+      label: "Text and editability",
+      current: "Not readable from this preview",
+      target: typography?.value ?? "Confirm source artwork",
+      status: "warn",
+      why: "Open the original artwork to confirm fonts, strokes, and editable elements.",
+    },
   ] as const;
-  const statusPresentation = { pass: { label: "Pass", Icon: Check, className: "text-emerald-700" }, warn: { label: "Review", Icon: AlertTriangle, className: "text-amber-700" }, fail: { label: "Fix", Icon: X, className: "text-red-700" } } as const;
-  return <Card className="border-slate-200 shadow-none"><CardHeader><p className="font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-primary">Journal target match</p><CardTitle className="text-lg">What this export has versus the target</CardTitle><CardDescription>{journalVerified ? "Green is measured against linked publisher guidance. Yellow needs a source-file check." : "This is a planning comparison, not a publisher verdict. Yellow rows need confirmation from the journal."}</CardDescription></CardHeader><CardContent className="overflow-x-auto pt-0"><table className="w-full min-w-[650px] text-sm"><thead><tr className="border-b text-left text-xs uppercase tracking-wide text-slate-500"><th className="py-3 pr-3">Check</th><th className="py-3 pr-3">Your export</th><th className="py-3 pr-3">Target</th><th className="py-3 pr-3">Why</th><th className="py-3 text-right">Status</th></tr></thead><tbody>{rows.map((row) => { const presentation = statusPresentation[row.status]; const Icon = presentation.Icon; return <tr key={row.label} className="border-b align-top last:border-0"><th scope="row" className="py-3 pr-3 text-left font-medium">{row.label}</th><td className="py-3 pr-3 font-mono text-xs">{row.current}</td><td className="py-3 pr-3 text-slate-600">{row.target}</td><td className="py-3 pr-3 text-xs leading-5 text-slate-600">{row.why}</td><td className={cn("py-3 text-right", presentation.className)}><span className="inline-flex items-center gap-1 text-xs font-semibold" aria-label={presentation.label}><Icon className="size-4" aria-hidden="true" />{presentation.label}</span></td></tr>; })}</tbody></table></CardContent></Card>;
+  const statusPresentation = {
+    pass: { label: "Pass", Icon: Check, className: "text-emerald-700" },
+    warn: { label: "Review", Icon: AlertTriangle, className: "text-amber-700" },
+    fail: { label: "Fix", Icon: X, className: "text-red-700" },
+  } as const;
+  return (
+    <Card className="border-slate-200 shadow-none">
+      <CardHeader>
+        <p className="font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-primary">Journal target match</p>
+        <CardTitle className="text-lg">What this export has versus the target</CardTitle>
+        <CardDescription>{journalVerified ? "Green is measured against linked publisher guidance. Yellow needs a source-file check." : "This is a planning comparison, not a publisher verdict. Yellow rows need confirmation from the journal."}</CardDescription>
+      </CardHeader>
+      <CardContent className="overflow-x-auto pt-0">
+        <table className="w-full min-w-[650px] text-sm">
+          <thead>
+            <tr className="border-b text-left text-xs uppercase tracking-wide text-slate-500">
+              <th className="py-3 pr-3">Check</th>
+              <th className="py-3 pr-3">Your export</th>
+              <th className="py-3 pr-3">Target</th>
+              <th className="py-3 pr-3">Why</th>
+              <th className="py-3 text-right">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const presentation = statusPresentation[row.status];
+              const Icon = presentation.Icon;
+              return (
+                <tr key={row.label} className="border-b align-top last:border-0">
+                  <th scope="row" className="py-3 pr-3 text-left font-medium">
+                    {row.label}
+                  </th>
+                  <td className="py-3 pr-3 font-mono text-xs">{row.current}</td>
+                  <td className="py-3 pr-3 text-slate-600">{row.target}</td>
+                  <td className="py-3 pr-3 text-xs leading-5 text-slate-600">{row.why}</td>
+                  <td className={cn("py-3 text-right", presentation.className)}>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold" aria-label={presentation.label}>
+                      <Icon className="size-4" aria-hidden="true" />
+                      {presentation.label}
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </CardContent>
+    </Card>
+  );
 }
 
 function Remediation({ checks }: { checks: CheckResult[] }) { void checks; return null; }
@@ -111,7 +195,7 @@ export function PreflightApp() {
     <header className="border-b border-slate-800 bg-slate-950 text-white"><div className="mx-auto flex max-w-[1500px] items-center justify-between px-4 py-3 sm:px-6"><div className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-md border border-cyan-200/20 bg-cyan-300/10"><Microscope className="size-5 text-cyan-300" /></span><div><p className="font-mono text-xs font-semibold tracking-[.2em] text-cyan-200">PREFLIGHT</p><p className="text-[11px] text-slate-500">Manuscript figure readiness</p></div></div><div className="flex items-center gap-2 text-xs text-slate-400"><ShieldCheck className="size-4 text-emerald-400" /> Local-only analysis</div></div></header>
     <div className="editorial-shell mx-auto px-4 py-10 sm:px-6 lg:py-16">
       <div className="mb-12 flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between"><div><p className="editorial-kicker">Publication workspace</p><h1 className="editorial-display mt-4 max-w-4xl">From exported figures to a <em>submission-ready</em> plan.</h1><p className="mt-6 max-w-2xl text-[17px] leading-[1.5] text-[#777b86]">Compare every figure with a transparent profile, resolve the highest-impact gaps, and export an evidence-labelled report.</p></div>{figures.length > 0 && <div className="flex gap-2"><Button variant="outline" className="pill-action bg-white" onClick={downloadReport}><Download className="size-4" /> Export report</Button><Button className="pill-action" onClick={shareReport}><Share2 className="size-4" /> Share</Button></div>}</div>
-      <Card className="mb-5 overflow-hidden border-0 bg-slate-900 text-white shadow-xl"><CardContent className="grid gap-0 p-0 md:grid-cols-[220px_1fr_auto]"><div className="flex items-center gap-3 border-b border-slate-700 bg-slate-950 px-5 py-4 md:border-b-0 md:border-r"><BookOpen className="size-5 text-cyan-300" /><div><p className="font-mono text-[10px] uppercase tracking-wider text-slate-500">Export profile</p><p className="text-sm font-semibold">Journal target</p></div></div><div className="px-4 py-3"><Select value={journalId} onValueChange={changeJournal}><SelectTrigger className="border-slate-700 bg-slate-800 text-white"><SelectValue /></SelectTrigger><SelectContent>{JOURNALS.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></div><div className="border-t border-slate-700 px-5 py-3 md:border-l md:border-t-0"><div className="flex items-center gap-2"><Badge className={journal.verified ? "bg-cyan-300 text-slate-950" : "bg-amber-200 text-amber-950"}>{journal.verified ? "Source-backed rules" : "Planning baseline"}</Badge>{journal.sourceUrl && <a href={journal.sourceUrl} target="_blank" rel="noreferrer" className="text-xs text-slate-400 hover:text-white" aria-label="Open profile source"><ExternalLink className="size-4" /></a>}</div><p className="mt-1 text-xs leading-4 text-slate-400">{journal.verified ? `Mapped to linked publisher guidance${journal.sourceChecked ? `, checked ${journal.sourceChecked}` : ""}.` : "Generic values only — confirm the journal’s current author instructions."}</p></div></CardContent></Card>
+      <Card className="mb-5 overflow-hidden border-0 bg-slate-900 text-white shadow-xl"><CardContent className="grid gap-0 p-0 md:grid-cols-[220px_1fr_auto]"><div className="flex items-center gap-3 border-b border-slate-700 bg-slate-950 px-5 py-4 md:border-b-0 md:border-r"><BookOpen className="size-5 text-cyan-300" /><div><p className="font-mono text-[10px] uppercase tracking-wider text-slate-500">Export profile</p><p className="text-sm font-semibold">Journal target</p></div></div><div className="px-4 py-3"><Select value={journalId} onValueChange={changeJournal}><SelectTrigger className="border-slate-700 bg-slate-800 text-white"><SelectValue /></SelectTrigger><SelectContent>{JOURNALS.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></div><div className="border-t border-slate-700 px-5 py-3 md:border-l md:border-t-0"><div className="flex items-center gap-2"><Badge className={journal.verified ? "bg-cyan-300 text-slate-950" : "bg-amber-200 text-amber-950"}>{journal.verified ? "Source-backed rules" : "Planning baseline"}</Badge>{journal.sources[0] && <a href={journal.sources[0].url} target="_blank" rel="noreferrer" className="text-xs text-slate-400 hover:text-white" aria-label="Open primary profile source"><ExternalLink className="size-4" /></a>}</div><p className="mt-1 text-xs leading-4 text-slate-400">{journal.verified ? `Mapped to linked publisher guidance${journal.sourceChecked ? `, checked ${journal.sourceChecked}` : ""}.` : "Generic values only — confirm the journal’s current author instructions."}</p></div></CardContent></Card>
       <section aria-label="Preflight workflow" className="workflow-guide mb-5 grid gap-px overflow-hidden rounded-[20px] border border-[#e8e8e9] bg-[#e8e8e9] sm:grid-cols-2 xl:grid-cols-4">
         {[["01", "Create and export", "Build the figure in BioRender, then export the artwork you intend to submit."], ["02", "Choose the journal", "Start with a target so every resolution and sizing check has context."], ["03", "Upload exported figures", "Preflight measures the files on this device and separates facts from source-only review."], ["04", "Compare with the target", "Check resolution, placement width, format, color signal, and the highest-priority gaps."]].map(([step, title, body]) => <div key={step} className="bg-white p-4 sm:p-5"><p className="font-mono text-[10px] font-bold tracking-[.18em] text-primary">STEP {step}</p><h2 className="mt-2 text-lg font-semibold text-[#17191c]">{title}</h2><p className="mt-1.5 text-sm leading-6 text-[#777b86]">{body}</p></div>)}
       </section>
@@ -120,7 +204,7 @@ export function PreflightApp() {
           <div><p className="font-mono text-[10px] font-bold tracking-[.18em] text-primary">{workspaceStep === "compare" ? "STEP 04 OF 05" : "STEP 05 OF 05"}</p><h2 className="mt-1 text-xl text-[#17191c]">{workspaceStep === "compare" ? "Compare each export with the journal target" : "Resolve findings and confirm the source handoff"}</h2><p className="mt-1 text-sm text-[#777b86]">{workspaceStep === "compare" ? "Start with observed export facts. Source-artwork questions appear only in the final handoff step." : "Work through the prioritized issues, then export the evidence-labelled report."}</p></div>
           <Button className="pill-action shrink-0" onClick={() => setWorkspaceStep((current) => current === "compare" ? "resolve" : "compare")}>{workspaceStep === "compare" ? "Review findings" : "Back to comparison"} <ArrowRight className={cn("size-4", workspaceStep === "resolve" && "-rotate-180")} /></Button>
         </section>
-        <div className={cn("grid items-start gap-5", workspaceStep === "compare" ? "xl:grid-cols-[280px_minmax(0,1fr)]" : "xl:grid-cols-[280px_minmax(0,.9fr)_minmax(440px,1.1fr)]")}><div className="space-y-4"><FigureRail figures={figures} selectedId={selected?.id} journalId={journalId} onSelect={setSelectedId} onRemove={(id) => { const next = figures.filter((item) => item.id !== id); setFigures(next); setSelectedId(next[0]?.id); }} /><UploadZone phase={phase} onFiles={addFiles} onSample={() => addFiles([createSampleFile()])} /></div>{selected && <><div className="space-y-4 xl:sticky xl:top-5"><Card className="overflow-hidden border-0 shadow-sm ring-1 ring-slate-200"><div className="relative aspect-[4/3] bg-slate-950"><Image src={selected.analysis.previewUrl} alt={`Preview of ${selected.fileName}`} fill unoptimized className="object-contain p-4" /></div><CardContent className="p-4"><p className="truncate font-medium">{selected.fileName}</p><p className="mt-1 font-mono text-xs text-slate-500">{selected.analysis.width} × {selected.analysis.height} px · {getExtension(selected.fileName).toUpperCase()}</p><div className="mt-4 grid grid-cols-2 gap-2"><Button variant={selected.figureType === "diagram" ? "default" : "outline"} onClick={() => updateSelected({ figureType: "diagram" })}>Diagram</Button><Button variant={selected.figureType === "photo" ? "default" : "outline"} onClick={() => updateSelected({ figureType: "photo" })}>Photo</Button></div><label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-slate-500">Final width (mm)<input className="mt-2 h-9 w-full rounded-md border bg-white px-3 font-mono text-sm" type="number" min="20" max="300" value={selected.widthMm} onChange={(event) => updateSelected({ widthMm: Math.max(20, Math.min(300, Number(event.target.value) || journal.columnWidthMm)) })} /></label></CardContent></Card><Comparison figure={selected} checks={checks} targetDpi={journal.dpi[selected.figureType]} />{workspaceStep === "resolve" && <SourceAware figure={selected} onToggle={toggleConfirmation} />}</div><div className={cn("space-y-4", workspaceStep === "compare" && "hidden")}><Card className="border-0 bg-gradient-to-br from-slate-900 to-slate-800 text-white shadow-xl"><CardContent className="p-5"><div className="flex items-center justify-between"><div><p className="font-mono text-[10px] uppercase tracking-wider text-cyan-300">Selected figure</p><h2 className="mt-1 text-xl font-semibold">{summary.blockers ? `${summary.blockers} blocking gap${summary.blockers === 1 ? "" : "s"}` : "Measured checks clear"}</h2></div><span className="font-mono text-3xl font-semibold text-cyan-200">{summary.score}%</span></div><Progress value={summary.score} className="mt-5 bg-slate-700" /><div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs"><div className="rounded-md bg-white/5 p-2"><b className="block text-base text-emerald-300">{summary.verifiedPasses}</b>passes</div><div className="rounded-md bg-white/5 p-2"><b className="block text-base text-amber-300">{summary.reviews}</b>reviews</div><div className="rounded-md bg-white/5 p-2"><b className="block text-base text-indigo-200">{summary.sourceReviews}</b>source</div></div></CardContent></Card><Remediation checks={checks} /><Card className="border-slate-200 shadow-none"><CardHeader><div className="flex items-center gap-2"><Sparkles className="size-4 text-primary" /><CardTitle className="text-base">Profile provenance</CardTitle></div></CardHeader><CardContent className="text-sm leading-6 text-slate-600"><p>{journal.note}</p>{journal.sourceUrl && <a className="mt-3 inline-flex items-center gap-1 font-medium text-primary hover:underline" href={journal.sourceUrl} target="_blank" rel="noreferrer">Open {journal.sourceLabel} <ExternalLink className="size-3" /></a>}<p className="mt-3 rounded-md bg-slate-100 p-3 text-xs"><b>Report language:</b> “verified” means the check is mapped to primary guidance and measurable from the uploaded export—not that submission is certified.</p></CardContent></Card></div></>}</div>
+        <div className={cn("grid items-start gap-5", workspaceStep === "compare" ? "xl:grid-cols-[280px_minmax(0,1fr)]" : "xl:grid-cols-[280px_minmax(0,.9fr)_minmax(440px,1.1fr)]")}><div className="space-y-4"><FigureRail figures={figures} selectedId={selected?.id} journalId={journalId} onSelect={setSelectedId} onRemove={(id) => { const next = figures.filter((item) => item.id !== id); setFigures(next); setSelectedId(next[0]?.id); }} /><UploadZone phase={phase} onFiles={addFiles} onSample={() => addFiles([createSampleFile()])} /></div>{selected && <><div className="space-y-4 xl:sticky xl:top-5"><Card className="overflow-hidden border-0 shadow-sm ring-1 ring-slate-200"><div className="relative aspect-[4/3] bg-slate-950"><Image src={selected.analysis.previewUrl} alt={`Preview of ${selected.fileName}`} fill unoptimized className="object-contain p-4" /></div><CardContent className="p-4"><p className="truncate font-medium">{selected.fileName}</p><p className="mt-1 font-mono text-xs text-slate-500">{selected.analysis.width} × {selected.analysis.height} px · {getExtension(selected.fileName).toUpperCase()}</p><div className="mt-4 grid grid-cols-2 gap-2"><Button variant={selected.figureType === "diagram" ? "default" : "outline"} onClick={() => updateSelected({ figureType: "diagram" })}>Diagram</Button><Button variant={selected.figureType === "photo" ? "default" : "outline"} onClick={() => updateSelected({ figureType: "photo" })}>Photo</Button></div><label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-slate-500">Final width (mm)<input className="mt-2 h-9 w-full rounded-md border bg-white px-3 font-mono text-sm" type="number" min="20" max="300" value={selected.widthMm} onChange={(event) => updateSelected({ widthMm: Math.max(20, Math.min(300, Number(event.target.value) || journal.columnWidthMm)) })} /></label></CardContent></Card><Comparison figure={selected} checks={checks} journal={journal} />{workspaceStep === "resolve" && <SourceAware figure={selected} onToggle={toggleConfirmation} />}</div><div className={cn("space-y-4", workspaceStep === "compare" && "hidden")}><Card className="border-0 bg-gradient-to-br from-slate-900 to-slate-800 text-white shadow-xl"><CardContent className="p-5"><div className="flex items-center justify-between"><div><p className="font-mono text-[10px] uppercase tracking-wider text-cyan-300">Selected figure</p><h2 className="mt-1 text-xl font-semibold">{summary.blockers ? `${summary.blockers} blocking gap${summary.blockers === 1 ? "" : "s"}` : "Measured checks clear"}</h2></div><span className="font-mono text-3xl font-semibold text-cyan-200">{summary.score}%</span></div><Progress value={summary.score} className="mt-5 bg-slate-700" /><div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs"><div className="rounded-md bg-white/5 p-2"><b className="block text-base text-emerald-300">{summary.verifiedPasses}</b>passes</div><div className="rounded-md bg-white/5 p-2"><b className="block text-base text-amber-300">{summary.reviews}</b>reviews</div><div className="rounded-md bg-white/5 p-2"><b className="block text-base text-indigo-200">{summary.sourceReviews}</b>source</div></div></CardContent></Card><Remediation checks={checks} /><Card className="border-slate-200 shadow-none"><CardHeader><div className="flex items-center gap-2"><Sparkles className="size-4 text-primary" /><CardTitle className="text-base">Profile provenance</CardTitle></div></CardHeader><CardContent className="text-sm leading-6 text-slate-600"><p>{journal.note}</p>{journal.sources.map((source) => <a key={source.url} className="mt-3 flex items-center gap-1 font-medium text-primary hover:underline" href={source.url} target="_blank" rel="noreferrer">Open {source.label} <ExternalLink className="size-3" /></a>)}<p className="mt-3 rounded-md bg-slate-100 p-3 text-xs"><b>Report language:</b> “verified” means the check is mapped to primary guidance and measurable from the uploaded export—not that submission is certified.</p></CardContent></Card></div></>}</div>
       </>}
       {error && <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
     </div>

@@ -38,9 +38,33 @@ describe("preflight analysis", () => {
   });
 
   it("only presents publisher rules as verified when an official source is attached", () => {
-    expect(JOURNALS.filter((journal) => journal.verified).every((journal) => Boolean(journal.sourceUrl && journal.sourceChecked))).toBe(true);
+    expect(JOURNALS.filter((journal) => journal.verified).every((journal) => Boolean(journal.sources.length && journal.sourceChecked))).toBe(true);
     expect(JOURNALS.find((journal) => journal.id === "plos")?.dpi.diagram).toBe(600);
     expect(JOURNALS.find((journal) => journal.id === "generic")?.name).toContain("Generic / Other");
+  });
+
+  it("uses official stage-specific profiles for Cell, flagship Science, and eLife", () => {
+    const cell = JOURNALS.find((journal) => journal.id === "cell")!;
+    const science = JOURNALS.find((journal) => journal.id === "science")!;
+    const elife = JOURNALS.find((journal) => journal.id === "elife")!;
+
+    expect([cell, science, elife].every((journal) => journal.verified)).toBe(true);
+    expect(cell.widthRule).toMatchObject({ kind: "options", optionsMm: [85, 114, 174] });
+    expect(cell.dpi).toEqual({ diagram: 1000, photo: 300 });
+    expect(science.name).toContain("Science (flagship)");
+    expect(science.widthRule).toMatchObject({ kind: "options", optionsMm: [57, 121, 184] });
+    expect(elife.widthRule).toMatchObject({ kind: "minimum", minimumMm: 100 });
+    expect(elife.formats).not.toContain("png");
+  });
+
+  it("checks a selected placement width against the publisher rule", () => {
+    const cell = JOURNALS.find((journal) => journal.id === "cell")!;
+    const elife = JOURNALS.find((journal) => journal.id === "elife")!;
+    const cellChecks = buildChecks({ pixelWidth: 4000, pixelHeight: 2500, fileName: "figure.pdf", widthMm: 85, journal: cell, figureType: "diagram", colorRisk: 0.1 });
+    const elifeChecks = buildChecks({ pixelWidth: 1800, pixelHeight: 1000, fileName: "figure.tif", widthMm: 90, journal: elife, figureType: "photo", colorRisk: 0.1 });
+
+    expect(cellChecks.find((check) => check.id === "width")?.status).toBe("pass");
+    expect(elifeChecks.find((check) => check.id === "width")?.status).toBe("fail");
   });
 
   it("keeps Generic / Other comparisons advisory rather than publisher verdicts", () => {
@@ -48,6 +72,7 @@ describe("preflight analysis", () => {
     const checks = buildChecks({ pixelWidth: 900, pixelHeight: 520, fileName: "figure.png", widthMm: generic.columnWidthMm, journal: generic, figureType: "diagram", colorRisk: 0.1 });
     expect(checks.find((check) => check.id === "resolution")?.status).toBe("warn");
     expect(checks.find((check) => check.id === "format")?.status).toBe("warn");
+    expect(checks.find((check) => check.id === "width")?.status).toBe("warn");
   });
 
   it("summarizes only export-derived checks in the measured score", () => {
@@ -71,16 +96,16 @@ describe("preflight analysis", () => {
   });
 
   it("finds separation loss in red-green pairs", () => {
-    expect(findColorRisk([[220, 69, 65], [78, 163, 73]])).toBeGreaterThan(0.4);
+    expect(
+      findColorRisk([
+        [220, 69, 65],
+        [78, 163, 73],
+      ]),
+    ).toBeGreaterThan(0.4);
   });
 
   it("extracts common non-neutral palette colors", () => {
-    const data = new Uint8ClampedArray([
-      255, 255, 255, 255,
-      220, 69, 65, 255,
-      220, 69, 65, 255,
-      78, 163, 73, 255,
-    ]);
+    const data = new Uint8ClampedArray([255, 255, 255, 255, 220, 69, 65, 255, 220, 69, 65, 255, 78, 163, 73, 255]);
     expect(extractPalette(data, 2)).toHaveLength(2);
     expect(extractPalette(data, 2)[0]).toEqual([216, 72, 72]);
   });

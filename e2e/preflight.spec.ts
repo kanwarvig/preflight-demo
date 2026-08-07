@@ -31,10 +31,12 @@ test("separates sourced journal targets from the exploratory baseline", async ({
   await expect(page.getByText("Planning baseline", { exact: true })).toBeVisible();
 });
 
-test("labels Cell Press as a planning baseline rather than sourced requirements", async ({ page }) => {
+test("labels Cell, flagship Science, and eLife as source-backed stage-specific profiles", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("combobox").click();
-  await page.getByRole("option", { name: /Cell Press \/ Cell/ }).click();
-  await expect(page.getByText("Planning baseline", { exact: true })).toBeVisible();
-  await expect(page.getByText("Generic values only — confirm the journal’s current author instructions.")).toBeVisible();
+  for (const profile of [/Cell Press \/ Cell/, /Science \(flagship\)/, /eLife/]) {
+    await page.getByRole("combobox").click();
+    await page.getByRole("option", { name: profile }).click();
+    await expect(page.getByText("Source-backed rules", { exact: true })).toBeVisible();
+    await expect(page.getByText(/Mapped to linked publisher guidance/)).toBeVisible();
+  }
 });
