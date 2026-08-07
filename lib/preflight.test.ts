@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildChecks, effectiveDpi, extractPalette, findColorRisk, JOURNALS, simulateColor } from "@/lib/preflight";
+import { buildChecks, effectiveDpi, extractPalette, findColorRisk, JOURNALS, prioritizeChecks, simulateColor, summarizeChecks } from "@/lib/preflight";
 
 describe("preflight analysis", () => {
   it("calculates effective print resolution", () => {
@@ -35,6 +35,27 @@ describe("preflight analysis", () => {
     const checks = buildChecks({ pixelWidth: 1800, pixelHeight: 1000, fileName: "figure.png", widthMm: 89, journal: JOURNALS[0], figureType: "photo", colorRisk: 0.1 });
     expect(checks.find((check) => check.id === "color-mode")?.action).toContain("RGB");
     expect(checks.find((check) => check.id === "color-mode")?.action).toContain("converted to CMYK");
+  });
+
+  it("keeps non-Nature publisher profiles explicitly unverified", () => {
+    expect(JOURNALS.filter((journal) => journal.id !== "nature").every((journal) => !journal.verified)).toBe(true);
+    expect(JOURNALS.find((journal) => journal.id === "cell")?.name).toContain("unverified");
+  });
+
+  it("summarizes only export-derived checks in the measured score", () => {
+    const checks = buildChecks({ pixelWidth: 900, pixelHeight: 520, fileName: "figure.png", widthMm: 89, journal: JOURNALS[0], figureType: "diagram", colorRisk: 0.6 });
+    const summary = summarizeChecks(checks);
+    expect(summary.blockers).toBeGreaterThan(0);
+    expect(summary.sourceReviews).toBe(4);
+    expect(summary.verifiedPasses + summary.reviews + summary.blockers).toBe(checks.filter((check) => check.scope === "file").length);
+  });
+
+  it("prioritizes measured blockers before source-artwork review", () => {
+    const checks = buildChecks({ pixelWidth: 900, pixelHeight: 520, fileName: "figure.png", widthMm: 89, journal: JOURNALS[0], figureType: "diagram", colorRisk: 0.6 });
+    const ordered = prioritizeChecks(checks);
+    expect(ordered[0].scope).toBe("file");
+    expect(ordered[0].status).toBe("fail");
+    expect(ordered.findIndex((check) => check.scope === "source")).toBeGreaterThan(ordered.findIndex((check) => check.status === "fail"));
   });
 
   it("applies color-vision simulation matrices deterministically", () => {

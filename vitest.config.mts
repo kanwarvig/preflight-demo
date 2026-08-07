@@ -3,5 +3,9 @@ import path from "node:path";
 
 export default defineConfig({
   resolve: { alias: { "@": path.resolve(import.meta.dirname, ".") } },
-  test: { environment: "jsdom", setupFiles: ["./vitest.setup.ts"] },
+  test: {
+    environment: "jsdom",
+    setupFiles: ["./vitest.setup.ts"],
+    include: ["lib/**/*.test.ts", "components/**/*.test.tsx"],
+  },
 });

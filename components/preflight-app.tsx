@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useCallback, useMemo, useState } from "react";
 import { useDropzone, type FileRejection } from "react-dropzone";
-import { AlertTriangle, ArrowRight, BadgeCheck, BookOpen, Check, ClipboardCheck, Download, ExternalLink, FileImage, FlaskConical, Info, Layers3, Link2, LoaderCircle, Microscope, Plus, ScanLine, Share2, ShieldCheck, Sparkles, Trash2, Upload, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, BadgeCheck, BookOpen, Check, Download, ExternalLink, FlaskConical, Info, Layers3, Link2, LoaderCircle, Microscope, ScanLine, Share2, ShieldCheck, Sparkles, Trash2, Upload, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

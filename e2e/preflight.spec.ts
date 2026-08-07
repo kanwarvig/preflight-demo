@@ -1,0 +1,27 @@
+import { expect, test } from "@playwright/test";
+
+test("builds a multi-figure readiness workspace and exports a report", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /submission-ready plan/i })).toBeVisible();
+  await expect(page.getByText("Primary-source verified")).toBeVisible();
+
+  await page.getByRole("button", { name: "Load sample" }).click();
+  await expect(page.getByText("Manuscript set")).toBeVisible();
+  await expect(page.getByText("Current vs target")).toBeVisible();
+  await expect(page.getByText("Source-aware handoff")).toBeVisible();
+  await expect(page.getByText("Source artwork only").first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Load sample" }).click();
+  await expect(page.getByText("2 figures tracked")).toBeVisible();
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export report" }).click();
+  expect((await download).suggestedFilename()).toBe("preflight-manuscript-report.html");
+});
+
+test("labels publisher planning profiles as unverified", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("combobox").click();
+  await page.getByRole("option", { name: /Cell Press/ }).click();
+  await expect(page.getByText("Planning only")).toBeVisible();
+});
