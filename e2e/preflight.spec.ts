@@ -24,9 +24,9 @@ test("builds a multi-figure readiness workspace and exports a report", async ({ 
 test("separates sourced journal targets from the exploratory baseline", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("combobox").click();
-  await page.getByRole("option", { name: /Nature Communications/ }).click();
+  await page.getByRole("option", { name: /PLOS/ }).click();
   await expect(page.getByText("Primary-source verified")).toBeVisible();
   await page.getByRole("combobox").click();
-  await page.getByRole("option", { name: /No publisher target/ }).click();
+  await page.getByRole("option", { name: /Generic \/ Other/ }).click();
   await expect(page.getByText("Planning only")).toBeVisible();
 });

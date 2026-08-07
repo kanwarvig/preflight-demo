@@ -39,8 +39,15 @@ describe("preflight analysis", () => {
 
   it("only presents publisher rules as verified when an official source is attached", () => {
     expect(JOURNALS.filter((journal) => journal.verified).every((journal) => Boolean(journal.sourceUrl && journal.sourceChecked))).toBe(true);
-    expect(JOURNALS.find((journal) => journal.id === "nature-communications")?.dpi.diagram).toBe(1200);
-    expect(JOURNALS.find((journal) => journal.id === "custom")?.name).toContain("No publisher target");
+    expect(JOURNALS.find((journal) => journal.id === "plos")?.dpi.diagram).toBe(600);
+    expect(JOURNALS.find((journal) => journal.id === "generic")?.name).toContain("Generic / Other");
+  });
+
+  it("keeps Generic / Other comparisons advisory rather than publisher verdicts", () => {
+    const generic = JOURNALS.find((journal) => journal.id === "generic")!;
+    const checks = buildChecks({ pixelWidth: 900, pixelHeight: 520, fileName: "figure.png", widthMm: generic.columnWidthMm, journal: generic, figureType: "diagram", colorRisk: 0.1 });
+    expect(checks.find((check) => check.id === "resolution")?.status).toBe("warn");
+    expect(checks.find((check) => check.id === "format")?.status).toBe("warn");
   });
 
   it("summarizes only export-derived checks in the measured score", () => {
