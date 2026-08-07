@@ -29,7 +29,7 @@ This runs linting, TypeScript checks, unit tests, and a production build. GitHub
 
 ## Deployment
 
-The repository is connected to Vercel and uses the standard Next.js build settings.
+The repository is connected to Vercel using the Next.js framework preset, the platform-default output directory, and `npm run build`.
 
 ## Important notes
 
