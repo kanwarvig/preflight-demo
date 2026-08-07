@@ -8,15 +8,33 @@ describe("preflight analysis", () => {
   });
 
   it("flags a low-resolution diagram", () => {
-    const checks = buildChecks({ pixelWidth: 900, fileName: "figure.png", widthMm: 89, journal: JOURNALS[0], figureType: "diagram", colorRisk: 0.6 });
+    const checks = buildChecks({ pixelWidth: 900, pixelHeight: 520, fileName: "figure.png", widthMm: 89, journal: JOURNALS[0], figureType: "diagram", colorRisk: 0.6 });
     expect(checks.find((check) => check.id === "resolution")?.status).toBe("fail");
     expect(checks.find((check) => check.id === "color")?.status).toBe("fail");
   });
 
   it("passes a compliant photo resolution", () => {
-    const checks = buildChecks({ pixelWidth: 1800, fileName: "figure.jpg", widthMm: 89, journal: JOURNALS[0], figureType: "photo", colorRisk: 0.1 });
+    const checks = buildChecks({ pixelWidth: 1800, pixelHeight: 1000, fileName: "figure.jpg", widthMm: 89, journal: JOURNALS[0], figureType: "photo", colorRisk: 0.1 });
     expect(checks.find((check) => check.id === "resolution")?.status).toBe("pass");
     expect(checks.find((check) => check.id === "color")?.status).toBe("pass");
+  });
+
+  it("separates file-derived checks from source-artwork review", () => {
+    const checks = buildChecks({ pixelWidth: 1800, pixelHeight: 1000, fileName: "figure.png", widthMm: 89, journal: JOURNALS[0], figureType: "diagram", colorRisk: 0.1 });
+    expect(checks.find((check) => check.id === "resolution")?.scope).toBe("file");
+    expect(checks.find((check) => check.id === "typography")?.scope).toBe("source");
+    expect(checks.find((check) => check.id === "editable")?.value).toBe("Requires source file");
+  });
+
+  it("flags a Nature main figure above the maximum height", () => {
+    const checks = buildChecks({ pixelWidth: 1000, pixelHeight: 2200, fileName: "figure.png", widthMm: 89, journal: JOURNALS[0], figureType: "diagram", colorRisk: 0.1 });
+    expect(checks.find((check) => check.id === "height")?.status).toBe("fail");
+  });
+
+  it("describes Nature RGB as recommended rather than CMYK-required", () => {
+    const checks = buildChecks({ pixelWidth: 1800, pixelHeight: 1000, fileName: "figure.png", widthMm: 89, journal: JOURNALS[0], figureType: "photo", colorRisk: 0.1 });
+    expect(checks.find((check) => check.id === "color-mode")?.action).toContain("RGB");
+    expect(checks.find((check) => check.id === "color-mode")?.action).toContain("converted to CMYK");
   });
 
   it("applies color-vision simulation matrices deterministically", () => {

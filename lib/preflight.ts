@@ -6,12 +6,14 @@ export type Journal = {
   name: string;
   columnWidthMm: number;
   fullWidthMm: number;
+  maxHeightMm: number | null;
   dpi: Record<FigureType, number>;
   formats: string[];
   dpiNote: string;
   colorMode: string;
   font: string;
   note: string;
+  verified: boolean;
 };
 
 export type PaletteColor = [number, number, number];
@@ -22,15 +24,13 @@ export type CheckResult = {
   status: CheckStatus;
   value: string;
   detail: string;
+  action: string;
+  scope: "file" | "source";
 };
 
 export const JOURNALS: Journal[] = [
-  { id: "nature", name: "Nature", columnWidthMm: 89, fullWidthMm: 183, dpi: { diagram: 1000, photo: 300 }, formats: ["tif", "tiff", "eps", "pdf", "jpg", "jpeg"], dpiNote: "300 dpi for photos; up to 1000 dpi for line art", colorMode: "RGB accepted online; CMYK may be requested for print", font: "Arial or Helvetica, 5–7 pt at final size", note: "Avoid relying on red and green alone." },
-  { id: "cell", name: "Cell Press", columnWidthMm: 85, fullWidthMm: 174, dpi: { diagram: 1000, photo: 300 }, formats: ["tif", "tiff", "eps", "pdf", "jpg", "jpeg", "png"], dpiNote: "300 dpi color, 500 dpi grayscale, 1000 dpi line art", colorMode: "RGB is generally accepted", font: "Arial, Helvetica, or journal-specified sans serif", note: "Keep individual figure files below the journal limit." },
-  { id: "plos", name: "PLOS ONE", columnWidthMm: 83, fullWidthMm: 173, dpi: { diagram: 600, photo: 300 }, formats: ["tif", "tiff", "eps"], dpiNote: "300–600 dpi depending on figure type", colorMode: "RGB", font: "Arial, Times, or Symbol", note: "Final submission formats are more restrictive than drafts." },
-  { id: "science", name: "Science", columnWidthMm: 57, fullWidthMm: 184, dpi: { diagram: 600, photo: 300 }, formats: ["tif", "tiff", "eps", "pdf"], dpiNote: "300 dpi halftone; vector preferred for line art", colorMode: "RGB", font: "Helvetica", note: "Multiple print widths are available; confirm the article type." },
-  { id: "elife", name: "eLife", columnWidthMm: 90, fullWidthMm: 180, dpi: { diagram: 300, photo: 300 }, formats: ["tif", "tiff", "png", "pdf", "jpg", "jpeg"], dpiNote: "300 dpi minimum", colorMode: "RGB", font: "Legible sans serif at final size", note: "Confirm the latest author guidance before submission." },
-  { id: "generic", name: "Generic / other", columnWidthMm: 90, fullWidthMm: 185, dpi: { diagram: 600, photo: 300 }, formats: ["tif", "tiff", "png", "pdf", "jpg", "jpeg"], dpiNote: "300 dpi is a common floor", colorMode: "RGB; verify any CMYK requirement", font: "Legible sans serif", note: "Safe defaults only—verify the target journal." },
+  { id: "nature", name: "Nature · main figure (verified)", columnWidthMm: 89, fullWidthMm: 183, maxHeightMm: 170, dpi: { diagram: 450, photo: 300 }, formats: ["ai", "eps", "pdf"], dpiNote: "Photographic images: at least 300 dpi. Main figure artwork should remain editable vector where applicable.", colorMode: "RGB recommended; print production may convert to CMYK", font: "Editable Arial or Helvetica, 5–7 pt at final size", note: "Profile checked against Nature’s Research Figure Guide. Requirements can change; open the source guidance before submission.", verified: true },
+  { id: "custom", name: "Custom planning baseline (unverified)", columnWidthMm: 90, fullWidthMm: 180, maxHeightMm: null, dpi: { diagram: 450, photo: 300 }, formats: ["pdf", "eps", "tif", "tiff", "png", "jpg", "jpeg"], dpiNote: "Planning baseline only; replace with the target publisher’s current specification.", colorMode: "Confirm with the target publisher", font: "Confirm family, editability, and final-size range", note: "This is not a publisher profile. Use it only for early planning and verify every requirement with the target journal.", verified: false },
 ];
 
 export function getExtension(name: string) {
@@ -41,21 +41,25 @@ export function effectiveDpi(pixelWidth: number, widthMm: number) {
   return pixelWidth / (widthMm / 25.4);
 }
 
-export function buildChecks(args: { pixelWidth: number; fileName: string; widthMm: number; journal: Journal; figureType: FigureType; colorRisk: number | null }): CheckResult[] {
-  const { pixelWidth, fileName, widthMm, journal, figureType, colorRisk } = args;
+export function buildChecks(args: { pixelWidth: number; pixelHeight: number; fileName: string; widthMm: number; journal: Journal; figureType: FigureType; colorRisk: number | null }): CheckResult[] {
+  const { pixelWidth, pixelHeight, fileName, widthMm, journal, figureType, colorRisk } = args;
   const dpi = effectiveDpi(pixelWidth, widthMm);
   const required = journal.dpi[figureType];
   const dpiStatus: CheckStatus = dpi >= required ? "pass" : dpi >= required * 0.85 ? "warn" : "fail";
   const ext = getExtension(fileName);
   const formatStatus: CheckStatus = journal.formats.includes(ext) ? "pass" : ext === "png" || ext === "jpg" || ext === "jpeg" ? "warn" : "fail";
   const colorStatus: CheckStatus = colorRisk === null ? "warn" : colorRisk > 0.4 ? "fail" : "pass";
+  const heightMm = widthMm * pixelHeight / pixelWidth;
+  const heightStatus: CheckStatus = journal.maxHeightMm && heightMm > journal.maxHeightMm ? "fail" : "pass";
 
   return [
-    { id: "resolution", label: "Resolution at intended size", status: dpiStatus, value: `${Math.round(dpi)} effective dpi`, detail: `${journal.name} expects ${required} dpi for ${figureType === "diagram" ? "diagrams" : "photos"}. ${journal.dpiNote}.` },
-    { id: "format", label: "Submission format", status: formatStatus, value: ext ? ext.toUpperCase() : "Unknown", detail: `${journal.name} lists ${journal.formats.map((item) => item.toUpperCase()).join(", ")}. Browser previews are still useful for draft PNG/JPEG exports.` },
-    { id: "color", label: "Color separation", status: colorStatus, value: colorRisk === null ? "Not enough color data" : colorRisk > 0.4 ? `${Math.round(colorRisk * 100)}% separation loss` : "Separation holds", detail: colorRisk !== null && colorRisk > 0.4 ? "Carry the distinction with labels, shapes, or patterns—not color alone." : "No high-risk dominant-color pair was detected in this approximation." },
-    { id: "color-mode", label: "Color mode", status: "warn", value: journal.colorMode, detail: "Browsers decode uploads into RGB. Confirm production color requirements before final export." },
-    { id: "typography", label: "Typography", status: "warn", value: journal.font, detail: "Font family and point size cannot be verified reliably from a flattened image." },
+    { id: "resolution", label: "Resolution at intended size", status: dpiStatus, value: `${Math.round(dpi)} effective dpi`, detail: journal.id === "nature" && figureType === "diagram" ? `This checks the raster preview against ${required} dpi; Nature still requires editable vector artwork for lines, arrows, scale bars, and text.` : `${journal.dpiNote}`, action: dpiStatus === "pass" ? "Keep the current pixel dimensions for placed photographic content." : `Export placed image content at least ${Math.ceil((widthMm / 25.4) * required).toLocaleString()} px wide, or reduce the intended print width.`, scope: "file" },
+    ...(journal.maxHeightMm && heightMm ? [{ id: "height", label: "Figure height", status: heightStatus, value: `${Math.round(heightMm)} mm estimated`, detail: `Nature allows a maximum main-figure height of ${journal.maxHeightMm} mm so the legend can fit below.`, action: heightStatus === "pass" ? "Keep the final layout at or below this estimated height." : `Reduce the layout height to ${journal.maxHeightMm} mm or less.`, scope: "file" as const }] : []),
+    { id: "format", label: "Submission file format", status: formatStatus, value: ext ? ext.toUpperCase() : "Unknown", detail: journal.id === "nature" ? "Nature main figures require vector files with editable layers; preferred formats are AI, EPS, and PDF with editing retained." : `Planning formats: ${journal.formats.map((item) => item.toUpperCase()).join(", ")}.`, action: formatStatus === "pass" ? "Retain editable layers and embedded components in the final file." : `Return to the source artwork and export an editable ${journal.formats.slice(0, 3).map((item) => item.toUpperCase()).join(", ")}.`, scope: "file" },
+    { id: "color", label: "Dominant-color separation", status: colorStatus, value: colorRisk === null ? "Not enough color data" : colorRisk > 0.4 ? `${Math.round(colorRisk * 100)}% separation loss` : "Separation holds", detail: colorRisk !== null && colorRisk > 0.4 ? "A dominant color pair converges in the red-green simulations." : "No high-risk dominant-color pair was detected in this approximation.", action: colorStatus === "fail" ? "Use distinctive hues plus direct labels, keys, or keylines; avoid relying on red and green alone." : "Keep redundant labels or keylines in the final figure.", scope: "file" },
+    { id: "editable", label: "Editable vector artwork", status: "warn", value: "Requires source file", detail: "A flattened raster preview cannot prove that text, scale bars, arrows, and layers remain editable.", action: "Open the source export and confirm vector elements, editable layers, embedded components, and non-outlined text.", scope: "source" },
+    { id: "color-mode", label: "Color space", status: "warn", value: journal.colorMode, detail: "A browser-decoded preview cannot reliably validate the production file’s embedded color profile.", action: journal.id === "nature" ? "Supply the production artwork in RGB; Nature notes that print artwork may be converted to CMYK." : "Confirm the production color-space requirement with the target publisher.", scope: "source" },
+    { id: "typography", label: "Typography", status: "warn", value: journal.font, detail: "Font family, editability, embedding, and point size cannot be verified from a raster preview.", action: journal.id === "nature" ? "In the source file, use editable embedded Arial/Helvetica at 5–7 pt; do not outline text." : "Inspect labels at final print size and confirm the publisher’s font rules.", scope: "source" },
   ];
 }
 

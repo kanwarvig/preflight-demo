@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useCallback, useMemo, useState } from "react";
 import { useDropzone, type FileRejection } from "react-dropzone";
-import { AlertCircle, ArrowRight, Check, ChevronDown, FileImage, FlaskConical, Info, LoaderCircle, LockKeyhole, RotateCcw, ShieldCheck, Sparkles, Upload, X } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, ChevronDown, FileImage, FlaskConical, Info, Lightbulb, LoaderCircle, LockKeyhole, RotateCcw, ShieldCheck, Sparkles, Upload, X } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -92,7 +92,7 @@ function ResultItem({ result }: { result: CheckResult }) {
   return (
     <li className="grid grid-cols-[auto_1fr] gap-3 py-4 first:pt-0 last:pb-0">
       <span className={cn("mt-0.5 grid size-8 place-items-center rounded-full ring-1", config.className)}><Icon className="size-4" aria-hidden="true" /></span>
-      <div className="min-w-0"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-medium">{result.label}</h3><Badge variant="outline" className={config.className}>{config.label}</Badge></div><p className="mt-1 text-sm font-medium text-foreground/80">{result.value}</p><p className="mt-1 text-sm leading-6 text-muted-foreground">{result.detail}</p></div>
+      <div className="min-w-0"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-medium">{result.label}</h3><Badge variant="outline" className={config.className}>{config.label}</Badge></div><Badge variant="secondary" className="mt-2 text-[10px] uppercase tracking-wide">{result.scope === "file" ? "Checked from file" : "Check in source artwork"}</Badge><p className="mt-2 text-sm font-medium text-foreground/80">{result.value}</p><p className="mt-1 text-sm leading-6 text-muted-foreground">{result.detail}</p><p className="mt-2 flex gap-2 rounded-md bg-muted/70 px-3 py-2 text-sm leading-5"><ArrowRight className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" /><span><span className="font-medium">Next:</span> {result.action}</span></p></div>
     </li>
   );
 }
@@ -122,6 +122,17 @@ function ColorProof({ analysis }: { analysis: ImageAnalysis }) {
   );
 }
 
+function NextActions({ checks }: { checks: CheckResult[] }) {
+  const priorities = checks.filter((check) => check.status === "fail");
+  if (!priorities.length) return null;
+  return (
+    <Card className="border-primary/20 bg-primary/[.035]">
+      <CardHeader className="pb-3"><div className="flex items-center gap-2"><span className="grid size-8 place-items-center rounded-full bg-primary/10 text-primary"><Lightbulb className="size-4" /></span><div><CardTitle className="text-base">Fix these first</CardTitle><CardDescription>Resolve the blocking items before manual review.</CardDescription></div></div></CardHeader>
+      <CardContent><ol className="space-y-3">{priorities.map((check, index) => <li key={check.id} className="flex gap-3 text-sm leading-6"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{index + 1}</span><span><strong>{check.label}:</strong> {check.action}</span></li>)}</ol></CardContent>
+    </Card>
+  );
+}
+
 export function PreflightApp() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -130,8 +141,9 @@ export function PreflightApp() {
   const [journalId, setJournalId] = useState("nature");
   const [figureType, setFigureType] = useState<FigureType>("diagram");
   const [widthMm, setWidthMm] = useState(89);
+  const [widthDraft, setWidthDraft] = useState("89");
   const journal = JOURNALS.find((item) => item.id === journalId) ?? JOURNALS[0];
-  const checks = useMemo(() => analysis && fileName ? buildChecks({ pixelWidth: analysis.width, fileName, widthMm, journal, figureType, colorRisk: analysis.colorRisk }) : [], [analysis, fileName, widthMm, journal, figureType]);
+  const checks = useMemo(() => analysis && fileName ? buildChecks({ pixelWidth: analysis.width, pixelHeight: analysis.height, fileName, widthMm, journal, figureType, colorRisk: analysis.colorRisk }) : [], [analysis, fileName, widthMm, journal, figureType]);
   const failures = checks.filter((check) => check.status === "fail").length;
   const warnings = checks.filter((check) => check.status === "warn").length;
 
@@ -142,27 +154,29 @@ export function PreflightApp() {
   }, []);
   const rejectFile = useCallback((message: string) => { setError(message); setPhase("error"); }, []);
   const reset = () => { setPhase("idle"); setError(null); setAnalysis(undefined); setFileName(undefined); };
-  const changeJournal = (value: string) => { const next = JOURNALS.find((item) => item.id === value) ?? JOURNALS[0]; setJournalId(value); setWidthMm(next.columnWidthMm); };
+  const changeJournal = (value: string) => { const next = JOURNALS.find((item) => item.id === value) ?? JOURNALS[0]; setJournalId(value); setWidthMm(next.columnWidthMm); setWidthDraft(String(next.columnWidthMm)); };
+  const commitWidth = (value = widthDraft) => { const next = Math.max(20, Math.min(300, Number(value) || journal.columnWidthMm)); setWidthMm(next); setWidthDraft(String(next)); };
+  const chooseWidth = (value: number) => { setWidthMm(value); setWidthDraft(String(value)); };
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(37,99,235,.10),transparent_30rem),linear-gradient(to_bottom,#fafafa,#f4f4f5)]">
+    <main id="top" className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(37,99,235,.10),transparent_30rem),linear-gradient(to_bottom,#fafafa,#f4f4f5)]">
       <header className="border-b bg-background/85 backdrop-blur"><div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6"><div className="flex items-center gap-3"><div className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm"><Sparkles className="size-5" /></div><div><p className="font-mono text-xs font-semibold tracking-[0.18em] text-primary">PREFLIGHT</p><p className="text-sm text-muted-foreground">Scientific figure readiness</p></div></div><Badge variant="outline" className="hidden gap-1.5 sm:inline-flex"><ShieldCheck className="size-3.5 text-emerald-600" /> Browser-only analysis</Badge></div></header>
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
-        <section className="mx-auto mb-8 max-w-3xl text-center"><Badge variant="secondary" className="mb-4">Submission confidence, before export</Badge><h1 className="text-balance text-3xl font-semibold tracking-tight sm:text-5xl">Catch figure issues before the journal does.</h1><p className="mx-auto mt-4 max-w-2xl text-pretty text-base leading-7 text-muted-foreground sm:text-lg">Check effective resolution, format fit, and dominant-color accessibility against common journal requirements—without uploading your unpublished work.</p></section>
-        <div className="mx-auto mb-6 max-w-2xl"><StepRail phase={phase} /></div>
+        {phase === "complete" ? <section className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><Badge className="mb-3 bg-emerald-600">Report ready</Badge><h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Submission readiness</h1><p className="mt-2 text-muted-foreground">Review file-derived findings first, then confirm requirements in the editable source.</p></div><Button variant="outline" onClick={reset}><RotateCcw className="size-4" /> New figure</Button></section> : <><section className="mx-auto mb-8 max-w-3xl text-center"><Badge variant="secondary" className="mb-4">Publisher-aware figure preflight</Badge><h1 className="text-balance text-3xl font-semibold tracking-tight sm:text-5xl">Know what is ready—and what still needs source review.</h1><p className="mx-auto mt-4 max-w-2xl text-pretty text-base leading-7 text-muted-foreground sm:text-lg">Apply a target profile, check what a raster can prove, and get clear next steps without uploading unpublished work.</p></section><div className="mx-auto mb-6 max-w-2xl"><StepRail phase={phase} /></div></>}
 
         {phase !== "complete" || !analysis || !fileName ? <div className="mx-auto max-w-3xl"><UploadCard phase={phase} error={error} onFile={handleFile} onReject={rejectFile} onSample={() => handleFile(createSampleFile())} onReset={reset} fileName={fileName} /></div> : (
-          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(360px,.95fr)]">
-            <div className="space-y-4 lg:sticky lg:top-6"><FigurePreview analysis={analysis} fileName={fileName} /><ColorProof analysis={analysis} /><Button variant="outline" className="w-full" onClick={reset}><RotateCcw className="size-4" /> Check another figure</Button></div>
-            <div className="space-y-4">
-              <Card><CardHeader><CardTitle className="text-lg">Submission target</CardTitle><CardDescription>Results update instantly when you change the intended output.</CardDescription></CardHeader><CardContent className="grid gap-4 sm:grid-cols-2"><div className="space-y-2 sm:col-span-2"><Label htmlFor="journal">Target journal</Label><Select value={journalId} onValueChange={changeJournal}><SelectTrigger id="journal" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{JOURNALS.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></div><fieldset className="space-y-2"><legend className="text-sm font-medium">Figure type</legend><div className="grid grid-cols-2 gap-2">{(["diagram", "photo"] as FigureType[]).map((type) => <Button key={type} type="button" variant={figureType === type ? "default" : "outline"} aria-pressed={figureType === type} onClick={() => setFigureType(type)} className="capitalize">{type}</Button>)}</div></fieldset><div className="space-y-2"><Label htmlFor="width">Print width (mm)</Label><input id="width" type="number" min="20" max="300" value={widthMm} onChange={(event) => setWidthMm(Math.max(20, Math.min(300, Number(event.target.value) || journal.columnWidthMm)))} className="h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" /><p className="text-xs text-muted-foreground">Single column: {journal.columnWidthMm} · Full: {journal.fullWidthMm}</p></div></CardContent></Card>
-              <Card className="overflow-hidden"><CardHeader className={cn("border-b", failures ? "bg-red-500/5" : "bg-emerald-500/5")}><div className="flex items-start justify-between gap-4"><div><CardTitle className="text-xl">{failures ? "Needs attention" : "Ready for final review"}</CardTitle><CardDescription className="mt-1">{failures ? `${failures} issue${failures === 1 ? "" : "s"} to fix and ${warnings} item${warnings === 1 ? "" : "s"} to review.` : `No blocking issues detected; ${warnings} item${warnings === 1 ? "" : "s"} still need manual review.`}</CardDescription></div><Badge className={failures ? "bg-red-600" : "bg-emerald-600"}>{failures ? `${failures} fix` : "Pass"}</Badge></div></CardHeader><CardContent className="p-5"><ul className="divide-y">{checks.map((check) => <ResultItem key={check.id} result={check} />)}</ul></CardContent></Card>
-              <Alert><Info className="size-4" /><AlertTitle>Use as a preflight, not a guarantee</AlertTitle><AlertDescription>{journal.note} Journal requirements change, and flattened images do not expose fonts or source color profiles.</AlertDescription></Alert>
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(360px,.95fr)]">
+            <div className="order-2 min-w-0 space-y-4 lg:order-1 lg:sticky lg:top-6"><FigurePreview analysis={analysis} fileName={fileName} /><ColorProof analysis={analysis} /></div>
+            <div className="order-1 min-w-0 space-y-4 lg:order-2">
+              <Card><CardHeader className="pb-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><CardTitle className="text-lg">Target profile</CardTitle><CardDescription>Set the final placement; every result recalculates instantly.</CardDescription></div><Badge variant={journal.verified ? "default" : "secondary"}>{journal.verified ? "Publisher-verified" : "Planning only"}</Badge></div></CardHeader><CardContent className="grid gap-4 sm:grid-cols-2"><div className="space-y-2 sm:col-span-2"><Label htmlFor="journal">Journal / profile</Label><Select value={journalId} onValueChange={changeJournal}><SelectTrigger id="journal" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{JOURNALS.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></div><fieldset className="space-y-2"><legend className="text-sm font-medium">Figure content</legend><div className="grid grid-cols-2 gap-2">{(["diagram", "photo"] as FigureType[]).map((type) => <Button key={type} type="button" variant={figureType === type ? "default" : "outline"} aria-pressed={figureType === type} onClick={() => setFigureType(type)} className="capitalize">{type}</Button>)}</div></fieldset><div className="space-y-2"><Label htmlFor="width">Final print width (mm)</Label><input id="width" type="number" inputMode="decimal" min="20" max="300" value={widthDraft} onChange={(event) => setWidthDraft(event.target.value)} onBlur={(event) => commitWidth(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === "Enter") { commitWidth(event.currentTarget.value); event.currentTarget.blur(); } }} className="h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" /><div className="flex gap-2"><Button type="button" size="sm" variant="outline" className="h-7 flex-1 text-xs" onClick={() => chooseWidth(journal.columnWidthMm)}>Single · {journal.columnWidthMm}</Button><Button type="button" size="sm" variant="outline" className="h-7 flex-1 text-xs" onClick={() => chooseWidth(journal.fullWidthMm)}>Double · {journal.fullWidthMm}</Button></div></div></CardContent></Card>
+              <Card className="overflow-hidden"><CardHeader className={cn("border-b", failures ? "bg-red-500/5" : "bg-emerald-500/5")}><div className="flex items-start justify-between gap-4"><div><CardTitle className="text-xl">{failures ? "Not ready to submit" : "Ready for final review"}</CardTitle><CardDescription className="mt-1">{failures ? `${failures} blocking issue${failures === 1 ? "" : "s"} and ${warnings} manual check${warnings === 1 ? "" : "s"}.` : `No blocking issues detected; ${warnings} manual check${warnings === 1 ? "" : "s"} remain.`}</CardDescription></div><Badge className={failures ? "bg-red-600" : "bg-emerald-600"}>{failures ? `${failures} to fix` : "Pass"}</Badge></div></CardHeader><CardContent className="p-5"><ul className="divide-y">{checks.map((check) => <ResultItem key={check.id} result={check} />)}</ul></CardContent></Card>
+              <NextActions checks={checks} />
+              <Alert><Info className="size-4" /><AlertTitle>Transparent scope</AlertTitle><AlertDescription>{journal.note} File checks use this preview’s pixels and dimensions. Source-artwork checks are reminders, not automated validation. {journal.id === "nature" && <a className="ml-1 font-medium underline underline-offset-2" href="https://research-figure-guide.nature.com/figures/building-and-exporting-figure-panels/" target="_blank" rel="noreferrer">Open Nature guidance</a>}</AlertDescription></Alert>
             </div>
           </div>
         )}
       </div>
-      <footer className="border-t bg-background"><div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-6 text-xs leading-5 text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6"><p>Concept prototype · Not an official BioRender product · Color simulation is illustrative, not clinical.</p><a className="inline-flex items-center gap-1 font-medium text-foreground hover:underline" href="#top">Back to top <ArrowRight className="size-3" /></a></div></footer>
+      <footer className="border-t bg-background"><div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-6 text-xs leading-5 text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6"><p>Concept prototype · Not an official BioRender product · Color simulation is illustrative, not clinical.</p><a className="inline-flex items-center gap-1 font-medium text-foreground hover:underline" href="#top">Back to top <ArrowRight className="size-3 -rotate-90" /></a></div></footer>
     </main>
   );
 }
