@@ -19,17 +19,19 @@ test("builds a multi-figure readiness workspace and exports a report", async ({ 
       topDifference: Math.abs(controls.top - preview.top),
       metadataBelowPreview: metadata.top >= preview.bottom,
       metadataGap: metadata.top - preview.bottom,
-      comparisonStartsWithPreview: Math.abs(comparison.left - preview.left),
+      metadataBottomMatchesControls: Math.abs(metadata.bottom - controls.bottom),
+      comparisonStartsWithControls: Math.abs(comparison.left - controls.left),
       comparisonEndsWithPreview: Math.abs(comparison.right - preview.right),
-      comparisonBelowSelectedFigure: comparison.top >= metadata.bottom,
+      comparisonBelowWorkspace: comparison.top >= Math.max(controls.bottom, metadata.bottom),
     };
   });
   expect(desktopLayout.topDifference).toBeLessThan(2);
   expect(desktopLayout.metadataBelowPreview).toBe(true);
   expect(desktopLayout.metadataGap).toBeLessThan(20);
-  expect(desktopLayout.comparisonStartsWithPreview).toBeLessThan(2);
+  expect(desktopLayout.metadataBottomMatchesControls).toBeLessThan(2);
+  expect(desktopLayout.comparisonStartsWithControls).toBeLessThan(2);
   expect(desktopLayout.comparisonEndsWithPreview).toBeLessThan(2);
-  expect(desktopLayout.comparisonBelowSelectedFigure).toBe(true);
+  expect(desktopLayout.comparisonBelowWorkspace).toBe(true);
   await page.screenshot({ path: "test-results/preflight-loaded-layout.png", fullPage: true });
   await expect(page.getByText("Source-aware handoff")).not.toBeVisible();
   await page.getByRole("button", { name: "Review findings" }).click();

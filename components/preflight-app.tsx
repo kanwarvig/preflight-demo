@@ -56,7 +56,7 @@ function FigureDetails({ figure, fallbackWidth, onChange }: { figure: FigureReco
 }
 
 function FigurePreview({ figure }: { figure: FigureRecord }) {
-  return <Card className="min-w-0 overflow-hidden rounded-b-none border-0 shadow-none ring-0" data-testid="figure-preview"><div className="relative h-[220px] bg-slate-950 sm:h-[280px]"><Image src={figure.analysis.previewUrl} alt={`Preview of ${figure.fileName}`} fill unoptimized className="object-contain p-3" /></div><CardContent className="flex min-h-14 items-end p-4"><p className="truncate text-lg font-medium">{readableFigureName(figure.fileName)}</p></CardContent></Card>;
+  return <Card className="flex min-h-[220px] min-w-0 flex-1 flex-col overflow-hidden rounded-b-none border-0 shadow-none ring-0" data-testid="figure-preview"><div className="relative min-h-[160px] flex-1 bg-slate-950"><Image src={figure.analysis.previewUrl} alt={`Preview of ${figure.fileName}`} fill unoptimized className="object-contain p-3" /></div><CardContent className="flex min-h-14 items-end p-4"><p className="truncate text-lg font-medium">{readableFigureName(figure.fileName)}</p></CardContent></Card>;
 }
 
 function Comparison({ figure, checks, journal }: { figure: FigureRecord; checks: CheckResult[]; journal: Journal }) {
@@ -218,13 +218,13 @@ export function PreflightApp() {
             <UploadZone phase={phase} onFiles={addFiles} onSample={() => addFiles([createSampleFile()])} />
           </div>
           {selected && <>
-            <div className="min-w-0 self-start space-y-5">
-              <div className="overflow-hidden rounded-xl shadow-sm ring-1 ring-slate-200">
+            <div className="min-w-0 self-stretch">
+              <div className="flex h-full min-h-full flex-col overflow-hidden rounded-xl shadow-sm ring-1 ring-slate-200">
                 <FigurePreview figure={selected} />
                 <FigureDetails figure={selected} fallbackWidth={journal.columnWidthMm} onChange={updateSelected} />
               </div>
-              <div className="min-w-0" data-testid="journal-target-match"><Comparison figure={selected} checks={checks} journal={journal} /></div>
             </div>
+            <div className="min-w-0 xl:col-span-2" data-testid="journal-target-match"><Comparison figure={selected} checks={checks} journal={journal} /></div>
             {workspaceStep === "resolve" && <>
               <SourceAware figure={selected} onToggle={toggleConfirmation} />
               <Card className="border-slate-200 shadow-none"><CardHeader><div className="flex items-center gap-2"><Sparkles className="size-4 text-primary" /><CardTitle className="text-base">Profile provenance</CardTitle></div></CardHeader><CardContent className="text-sm leading-6 text-slate-600"><p>{journal.note}</p>{journal.sources.map((source) => <a key={source.url} className="mt-3 flex items-center gap-1 font-medium text-primary hover:underline" href={source.url} target="_blank" rel="noreferrer">Open {source.label} <ExternalLink className="size-3" /></a>)}<p className="mt-3 rounded-md bg-slate-100 p-3 text-xs"><b>Report language:</b> “verified” means the check is mapped to primary guidance and measurable from the uploaded export—not that submission is certified.</p></CardContent></Card>
