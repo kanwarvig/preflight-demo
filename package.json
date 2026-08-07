@@ -1,0 +1,12 @@
+{
+  "name": "preflight-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A browser-based figure submission preflight prototype.",
+  "scripts": {
+    "check": "html-validate index.html"
+  },
+  "devDependencies": {
+    "html-validate": "^10.4.0"
+  }
+}

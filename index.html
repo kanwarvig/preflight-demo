@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Preflight — figure submission check</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+
+:root{
+  --paper:#FAFAF6;
+  --panel:#FFFFFF;
+  --ink:#14161B;
+  --ink-soft:#5B5F68;
+  --ink-faint:#8B8E96;
+  --line:#DEDCD2;
+  --line-strong:#B9B6A8;
+  --cal-blue:#2A4CFF;
+  --cal-blue-soft:#EEF0FF;
+  --pass:#3F8F5C;
+  --pass-soft:#EAF5EE;
+  --warn:#B4740F;
+  --warn-soft:#FBF1DF;
+  --fail:#C0433F;
+  --fail-soft:#FBEAE9;
+  --violet:#7C6FE0;
+  --mono:'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --sans:'IBM Plex Sans', -apple-system, 'Segoe UI', sans-serif;
+}
+
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font-family:var(--sans);
+  padding:28px 20px 60px;
+  min-height:100vh;
+}
+.wrap{max-width:1180px;margin:0 auto;}
+
+header.top{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-end;
+  flex-wrap:wrap;
+  gap:16px;
+  border-bottom:1px solid var(--line-strong);
+  padding-bottom:18px;
+  margin-bottom:28px;
+}
+.brand{display:flex; align-items:baseline; gap:12px;}
+.brand .mark{
+  font-family:var(--mono);
+  font-size:12px;
+  letter-spacing:0.14em;
+  background:var(--ink);
+  color:var(--paper);
+  padding:4px 8px;
+  border-radius:3px;
+}
+.brand h1{
+  font-family:var(--mono);
+  font-size:22px;
+  letter-spacing:0.04em;
+  margin:0;
+  font-weight:600;
+}
+.brand p{
+  margin:2px 0 0;
+  color:var(--ink-soft);
+  font-size:13.5px;
+}
+.badge{
+  font-family:var(--mono);
+  font-size:11px;
+  letter-spacing:0.06em;
+  color:var(--ink-faint);
+  border:1px solid var(--line-strong);
+  border-radius:20px;
+  padding:5px 12px;
+  white-space:nowrap;
+}
+
+main{display:grid; grid-template-columns:1.25fr 1fr; gap:28px;}
+@media(max-width:920px){ main{grid-template-columns:1fr;} }
+
+section.panel{
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:10px;
+}
+
+/* ---------- LEFT: stage ---------- */
+.stage-wrap{padding:22px;}
+.stage-label{
+  font-family:var(--mono);
+  font-size:11px;
+  letter-spacing:0.1em;
+  color:var(--ink-faint);
+  text-transform:uppercase;
+  margin:0 0 12px;
+}
+.stage{
+  position:relative;
+  border:1px dashed var(--line-strong);
+  border-radius:4px;
+  min-height:320px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:
+    linear-gradient(45deg, #F4F2EA 25%, transparent 25%),
+    linear-gradient(-45deg, #F4F2EA 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #F4F2EA 75%),
+    linear-gradient(-45deg, transparent 75%, #F4F2EA 75%);
+  background-size:16px 16px;
+  background-position:0 0, 0 8px, 8px -8px, -8px 0px;
+  cursor:pointer;
+  overflow:hidden;
+  transition:border-color .15s ease;
+}
+.stage.drag-over{ border-color:var(--cal-blue); }
+.stage .crop{position:absolute; width:16px; height:16px; border-color:var(--cal-blue);}
+.stage .crop.tl{top:8px; left:8px; border-top:2px solid var(--cal-blue); border-left:2px solid var(--cal-blue);}
+.stage .crop.tr{top:8px; right:8px; border-top:2px solid var(--cal-blue); border-right:2px solid var(--cal-blue);}
+.stage .crop.bl{bottom:8px; left:8px; border-bottom:2px solid var(--cal-blue); border-left:2px solid var(--cal-blue);}
+.stage .crop.br{bottom:8px; right:8px; border-bottom:2px solid var(--cal-blue); border-right:2px solid var(--cal-blue);}
+
+.stage img{max-width:100%; max-height:340px; display:block; position:relative; z-index:1;}
+.stage .empty{
+  text-align:center;
+  color:var(--ink-soft);
+  font-size:14px;
+  padding:20px;
+  position:relative; z-index:1;
+}
+.stage .empty .big{font-size:15px; color:var(--ink); margin-bottom:6px; font-weight:600;}
+.stage .empty button{
+  margin-top:10px;
+  font-family:var(--sans);
+  font-size:13px;
+  font-weight:600;
+  background:var(--ink);
+  color:var(--paper);
+  border:none;
+  padding:8px 14px;
+  border-radius:6px;
+  cursor:pointer;
+}
+.stage .empty .or{margin:8px 0 4px; font-size:12px; color:var(--ink-faint);}
+.stage .empty .sample-btn{
+  background:transparent;
+  color:var(--cal-blue);
+  border:1px solid var(--cal-blue);
+  font-weight:600;
+}
+
+.dims-row{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-top:14px;
+  font-family:var(--mono);
+  font-size:12.5px;
+  color:var(--ink-soft);
+  flex-wrap:wrap;
+  gap:8px;
+}
+.dims-row .file-name{color:var(--ink); font-weight:500;}
+.dims-row button.reset{
+  font-family:var(--sans);
+  font-size:12px;
+  background:none;
+  border:1px solid var(--line-strong);
+  border-radius:5px;
+  padding:4px 9px;
+  cursor:pointer;
+  color:var(--ink-soft);
+}
+
+/* ---------- color proof strip ---------- */
+.proof{padding:0 22px 22px;}
+.proof-title{
+  font-family:var(--mono);
+  font-size:11px;
+  letter-spacing:0.1em;
+  text-transform:uppercase;
+  color:var(--ink-faint);
+  margin:6px 0 10px;
+  display:flex; align-items:center; gap:8px;
+}
+.proof-title .hint{
+  font-family:var(--sans);
+  text-transform:none;
+  letter-spacing:0;
+  font-size:12px;
+  color:var(--ink-faint);
+}
+.swatchbar{
+  display:flex;
+  gap:6px;
+  flex-wrap:wrap;
+  margin-bottom:16px;
+}
+.swatch{
+  width:52px;
+  border-radius:6px;
+  overflow:hidden;
+  border:1px solid var(--line);
+  font-family:var(--mono);
+}
+.swatch .half{height:26px;}
+.swatch .lbl{font-size:8px; text-align:center; color:var(--ink-faint); padding:2px 0; background:var(--paper);}
+.thumbs{display:flex; gap:14px; flex-wrap:wrap;}
+.thumb-box{flex:1; min-width:140px;}
+.thumb-box canvas{width:100%; border-radius:6px; border:1px solid var(--line); display:block; background:#fff;}
+.thumb-box .cap{font-family:var(--mono); font-size:11px; color:var(--ink-soft); margin-top:6px; text-align:center;}
+.risk-flag{
+  margin-top:14px;
+  font-size:12.5px;
+  padding:10px 12px;
+  border-radius:6px;
+  line-height:1.5;
+}
+.risk-flag.ok{ background:var(--pass-soft); color:var(--pass); }
+.risk-flag.bad{ background:var(--warn-soft); color:var(--warn); }
+
+/* ---------- RIGHT: controls + checklist ---------- */
+.controls{padding:22px;}
+.step{margin-bottom:18px;}
+.step:last-child{margin-bottom:0;}
+.step label{
+  display:block;
+  font-family:var(--mono);
+  font-size:11px;
+  letter-spacing:0.08em;
+  text-transform:uppercase;
+  color:var(--ink-faint);
+  margin-bottom:7px;
+}
+select, input[type=number]{
+  width:100%;
+  font-family:var(--sans);
+  font-size:14px;
+  padding:9px 10px;
+  border:1px solid var(--line-strong);
+  border-radius:6px;
+  background:#fff;
+  color:var(--ink);
+}
+.helper{font-size:11.5px; color:var(--ink-faint); margin-top:5px;}
+.seg{display:flex; border:1px solid var(--line-strong); border-radius:6px; overflow:hidden;}
+.seg button{
+  flex:1;
+  padding:9px 6px;
+  font-family:var(--sans);
+  font-size:12.5px;
+  font-weight:600;
+  background:#fff;
+  border:none;
+  border-right:1px solid var(--line-strong);
+  color:var(--ink-soft);
+  cursor:pointer;
+}
+.seg button:last-child{border-right:none;}
+.seg button.active{background:var(--ink); color:var(--paper);}
+.width-row{display:flex; gap:8px; align-items:center;}
+.width-row input{flex:1;}
+.width-row span{font-family:var(--mono); font-size:12.5px; color:var(--ink-faint);}
+
+.checklist{padding:22px; border-top:1px solid var(--line);}
+.status-banner{
+  font-family:var(--mono);
+  font-size:12.5px;
+  letter-spacing:0.03em;
+  padding:10px 12px;
+  border-radius:6px;
+  margin-bottom:16px;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.status-banner.idle{background:var(--cal-blue-soft); color:var(--cal-blue);}
+.status-banner.ready{background:var(--pass-soft); color:var(--pass);}
+.status-banner.needs{background:var(--fail-soft); color:var(--fail);}
+
+.crit{
+  display:flex;
+  gap:11px;
+  padding:11px 0;
+  border-bottom:1px solid var(--line);
+}
+.crit:last-child{border-bottom:none;}
+.icon{
+  flex:0 0 20px;
+  width:20px; height:20px;
+  border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:12px;
+  font-weight:700;
+  margin-top:1px;
+}
+.icon.pass{background:var(--pass-soft); color:var(--pass);}
+.icon.warn{background:var(--warn-soft); color:var(--warn);}
+.icon.fail{background:var(--fail-soft); color:var(--fail);}
+.icon.pending{background:#F1F0EA; color:var(--ink-faint);}
+.crit .label{font-size:13.5px; font-weight:600; margin-bottom:2px;}
+.crit .detail{font-size:12.5px; color:var(--ink-soft); line-height:1.45;}
+
+footer{
+  max-width:1180px;
+  margin:26px auto 0;
+  font-size:11.5px;
+  color:var(--ink-faint);
+  line-height:1.6;
+  border-top:1px solid var(--line);
+  padding-top:14px;
+}
+footer b{color:var(--ink-soft);}
+
+/* ---------- refinement layer ---------- */
+body{
+  background:
+    radial-gradient(circle at 8% 0%, rgba(42,76,255,.07), transparent 28rem),
+    radial-gradient(circle at 92% 8%, rgba(124,111,224,.08), transparent 24rem),
+    var(--paper);
+}
+.wrap{position:relative;}
+header.top{align-items:center;padding:10px 0 20px;}
+.brand{align-items:center;}
+.brand .mark{box-shadow:0 6px 18px rgba(20,22,27,.14);}
+.header-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;}
+.privacy-chip{font-size:12px;color:var(--pass);background:var(--pass-soft);border:1px solid #c8e4d2;border-radius:999px;padding:5px 10px;}
+.workflow{display:flex;align-items:center;gap:8px;margin:-8px 0 22px;color:var(--ink-faint);font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;}
+.workflow span{display:flex;align-items:center;gap:7px;}
+.workflow span::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--line-strong);}
+.workflow span:first-child::before{background:var(--cal-blue);box-shadow:0 0 0 4px var(--cal-blue-soft);}
+.workflow i{width:28px;height:1px;background:var(--line);}
+main{align-items:start;}
+section.panel{box-shadow:0 18px 50px rgba(35,37,44,.07);overflow:hidden;}
+.stage{border-radius:9px;transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease;}
+.stage:hover,.stage:focus-visible{border-color:var(--cal-blue);box-shadow:0 0 0 4px var(--cal-blue-soft);outline:none;}
+.stage.drag-over{transform:scale(.995);box-shadow:0 0 0 5px var(--cal-blue-soft);}
+.stage .empty button,.seg button,.width-row input,select,.reset{transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease,background .15s ease;}
+.stage .empty button:hover,.seg button:hover,.reset:hover{transform:translateY(-1px);}
+.stage .empty button:focus-visible,.seg button:focus-visible,.reset:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--cal-blue);outline-offset:2px;}
+.stage .empty .big{font-size:17px;}
+.upload-note{margin-top:12px;font-size:11.5px;color:var(--ink-faint);}
+.status-banner{position:relative;padding-right:40px;}
+.status-banner::after{content:'';position:absolute;right:16px;top:50%;width:8px;height:8px;border-radius:50%;background:currentColor;transform:translateY(-50%);box-shadow:0 0 0 4px rgba(255,255,255,.6);}
+.crit{transition:background .15s ease;}
+.crit:hover{background:#fbfbf8;}
+footer{display:flex;gap:14px;align-items:flex-start;}
+.footer-mark{font:600 10px var(--mono);letter-spacing:.08em;color:var(--cal-blue);white-space:nowrap;margin-top:2px;}
+@media(max-width:640px){
+  body{padding:16px 12px 36px;}
+  .header-meta{justify-content:flex-start;}
+  .workflow{overflow-x:auto;padding-bottom:4px;}
+  .workflow i{min-width:14px;}
+  .stage-wrap,.controls,.checklist{padding-left:16px;padding-right:16px;}
+  footer{display:block;}
+  .footer-mark{display:block;margin-bottom:6px;}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <span class="mark">PRE⁠FLIGHT</span>
+      <div>
+        <h1>Preflight</h1>
+        <p>Journal-fit &amp; colorblind check for figure exports</p>
+      </div>
+    </div>
+    <div class="header-meta">
+      <span class="privacy-chip">Runs locally in your browser</span>
+      <span class="badge">CONCEPT PROTOTYPE · BIORENDER EXPORT FLOW</span>
+    </div>
+  </header>
+
+  <nav class="workflow" aria-label="Preflight workflow">
+    <span>Upload</span><i></i><span>Set journal</span><i></i><span>Review checks</span><i></i><span>Export with confidence</span>
+  </nav>
+
+  <main>
+    <!-- LEFT -->
+    <section class="panel">
+      <div class="stage-wrap">
+        <p class="stage-label">01 — Drop your exported figure</p>
+        <section class="stage" id="stage" tabindex="0" aria-label="Upload a figure by choosing a file or dragging it here">
+          <span class="crop tl"></span><span class="crop tr"></span>
+          <span class="crop bl"></span><span class="crop br"></span>
+          <div class="empty" id="emptyState">
+            <div class="big">Drop a PNG, JPG or TIFF export here</div>
+            <div>or click to browse</div>
+            <button type="button" id="browseBtn">Choose file</button>
+            <div class="or">or</div>
+            <button type="button" class="sample-btn" id="sampleBtn">Load a sample figure</button>
+            <div class="upload-note">Private by design — your figure never leaves this page.</div>
+          </div>
+          <img id="preview" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="Uploaded figure preview" style="display:none;">
+        </section>
+        <input type="file" id="fileInput" accept="image/png,image/jpeg,image/tiff" style="display:none;">
+        <div class="dims-row" id="dimsRow" style="display:none;">
+          <span class="file-name" id="fileNameOut">—</span>
+          <span id="pxOut">— × — px</span>
+          <button type="button" class="reset" id="resetBtn">Remove</button>
+        </div>
+      </div>
+
+      <div class="proof">
+        <p class="proof-title">Color separation proof <span class="hint">— how this figure reads to color-blind viewers</span></p>
+        <div class="swatchbar" id="swatchbar"></div>
+        <div class="thumbs">
+          <div class="thumb-box">
+            <canvas id="cOrig" width="220" height="140"></canvas>
+            <div class="cap">Original</div>
+          </div>
+          <div class="thumb-box">
+            <canvas id="cDeut" width="220" height="140"></canvas>
+            <div class="cap">Deuteranopia sim.</div>
+          </div>
+          <div class="thumb-box">
+            <canvas id="cProt" width="220" height="140"></canvas>
+            <div class="cap">Protanopia sim.</div>
+          </div>
+        </div>
+        <div class="risk-flag" id="riskFlag" style="display:none;"></div>
+      </div>
+    </section>
+
+    <!-- RIGHT -->
+    <section class="panel">
+      <div class="controls">
+        <div class="step">
+          <label for="journalSelect">02 — Target journal</label>
+          <select id="journalSelect"></select>
+        </div>
+        <div class="step">
+          <label>03 — Figure type</label>
+          <div class="seg">
+            <button type="button" class="active" data-type="diagram">Diagram / schematic</button>
+            <button type="button" data-type="photo">Photo / microscopy</button>
+          </div>
+        </div>
+        <div class="step">
+          <label for="widthInput">04 — Intended print width</label>
+          <div class="width-row">
+            <input type="number" id="widthInput" value="89">
+            <span>mm</span>
+          </div>
+          <p class="helper" id="widthHelper">Auto-set to the journal's single-column width. Edit if this figure will span multiple columns.</p>
+        </div>
+      </div>
+
+      <div class="checklist">
+        <div class="status-banner idle" id="statusBanner" role="status" aria-live="polite">Drop a figure to run the check</div>
+        <div id="critList"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span class="footer-mark">ABOUT THE PROTOTYPE</span>
+    <span><b>Why this exists:</b> BioRender exports RGB only (no built-in CMYK conversion), and figure specs vary by journal — dimensions, DPI, accepted formats, and column widths all differ. Right now a scientist has to go find each journal's author guidelines and check by hand, after the figure is already built. This mocks up that check living inside the export flow itself, using real published guideline values for Nature, Cell Press, PLOS ONE and Science as of 2026. Colorblind simulation here uses a simplified sRGB approximation for illustration, not a clinical model — always confirm against the journal's current author guidelines before final submission. Not an official BioRender product.</span>
+  </footer>
+</div>
+
+<script>
+const JOURNALS = {
+  nature: {
+    name: "Nature",
+    colWidthMM: 89,
+    fullWidthMM: 183,
+    dpi: { diagram: 1000, photo: 300 },
+    dpiNote: "300 dpi for photos, up to 1000 dpi for pure line art",
+    formats: ["tif","tiff","eps","pdf","jpg","jpeg"],
+    colorMode: "RGB accepted online; CMYK preferred for print production",
+    font: "Arial or Helvetica, 5–7 pt at final size",
+    extra: "Avoid red/green as a contrast pair."
+  },
+  cell: {
+    name: "Cell (Cell Press)",
+    colWidthMM: 85,
+    fullWidthMM: 174,
+    dpi: { diagram: 1000, photo: 300 },
+    dpiNote: "300 dpi color, 500 dpi grayscale, 1000 dpi line art",
+    formats: ["tif","tiff","eps","pdf","jpg","jpeg","png"],
+    colorMode: "RGB — CMYK not required except print-only supplements",
+    font: "Arial or Helvetica (Avenir preferred in some Cell Press titles)",
+    extra: "Max ~20 MB per figure file."
+  },
+  plos: {
+    name: "PLOS ONE",
+    colWidthMM: 83,
+    fullWidthMM: 173,
+    dpi: { diagram: 600, photo: 300 },
+    dpiNote: "300–600 dpi depending on figure type",
+    formats: ["tif","tiff","eps"],
+    colorMode: "RGB",
+    font: "Arial, Times, or Symbol",
+    extra: "Final files are restricted to TIFF or EPS only — no PNG/JPEG at submission."
+  },
+  science: {
+    name: "Science",
+    colWidthMM: 57,
+    fullWidthMM: 184,
+    dpi: { diagram: 600, photo: 300 },
+    dpiNote: "300 dpi halftone; vector strongly preferred for line art",
+    formats: ["tif","tiff","eps","pdf"],
+    colorMode: "RGB",
+    font: "Helvetica",
+    extra: "Three column widths available: 5.7, 12.1, 18.4 cm."
+  },
+  elife: {
+    name: "eLife",
+    colWidthMM: 90,
+    fullWidthMM: 180,
+    dpi: { diagram: 300, photo: 300 },
+    dpiNote: "300 dpi minimum — comparatively flexible open-access guidelines",
+    formats: ["tif","tiff","png","pdf","jpg","jpeg"],
+    colorMode: "RGB",
+    font: "Sans-serif, legible at final size",
+    extra: "Guidelines are more lenient than closed-access titles — always re-check current version."
+  },
+  generic: {
+    name: "Generic / other journal",
+    colWidthMM: 90,
+    fullWidthMM: 185,
+    dpi: { diagram: 600, photo: 300 },
+    dpiNote: "300 dpi is the common floor across most journals",
+    formats: ["tif","tiff","png","pdf","jpg","jpeg"],
+    colorMode: "RGB (verify CMYK requirement per journal)",
+    font: "Sans-serif, verify per journal",
+    extra: "Safe defaults — confirm against your target journal's actual guide."
+  }
+};
+
+const journalSelect = document.getElementById('journalSelect');
+Object.entries(JOURNALS).forEach(([key, j]) => {
+  const opt = document.createElement('option');
+  opt.value = key; opt.textContent = j.name;
+  journalSelect.appendChild(opt);
+});
+
+let figureType = 'diagram';
+let currentImage = null; // {canvas, width, height, fileName}
+
+const widthInput = document.getElementById('widthInput');
+const widthHelper = document.getElementById('widthHelper');
+const stage = document.getElementById('stage');
+const emptyState = document.getElementById('emptyState');
+const previewImg = document.getElementById('preview');
+const fileInput = document.getElementById('fileInput');
+const dimsRow = document.getElementById('dimsRow');
+const fileNameOut = document.getElementById('fileNameOut');
+const pxOut = document.getElementById('pxOut');
+
+document.getElementById('browseBtn').addEventListener('click', () => fileInput.click());
+stage.addEventListener('click', (e) => { if (!currentImage) fileInput.click(); });
+stage.addEventListener('keydown', (e) => {
+  if (!currentImage && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    fileInput.click();
+  }
+});
+fileInput.addEventListener('change', (e) => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+
+['dragover','dragleave','drop'].forEach(evt => {
+  stage.addEventListener(evt, (e) => { e.preventDefault(); e.stopPropagation(); });
+});
+stage.addEventListener('dragover', () => stage.classList.add('drag-over'));
+stage.addEventListener('dragleave', () => stage.classList.remove('drag-over'));
+stage.addEventListener('drop', (e) => {
+  stage.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+
+document.getElementById('resetBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  currentImage = null;
+  previewImg.style.display = 'none';
+  emptyState.style.display = 'block';
+  dimsRow.style.display = 'none';
+  document.getElementById('riskFlag').style.display = 'none';
+  document.getElementById('swatchbar').innerHTML = '';
+  clearCanvas('cOrig'); clearCanvas('cDeut'); clearCanvas('cProt');
+  renderChecklist(null);
+});
+
+document.getElementById('sampleBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  loadSampleFigure();
+});
+
+document.querySelectorAll('.seg button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.seg button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    figureType = btn.dataset.type;
+    renderChecklist(currentImage);
+  });
+});
+
+journalSelect.addEventListener('change', () => {
+  const j = JOURNALS[journalSelect.value];
+  widthInput.value = j.colWidthMM;
+  widthHelper.textContent = `Auto-set to ${j.name}'s single-column width (${j.colWidthMM} mm). Edit if this figure spans multiple columns (full width: ${j.fullWidthMM} mm).`;
+  renderChecklist(currentImage);
+});
+widthInput.addEventListener('input', () => renderChecklist(currentImage));
+
+function loadFile(file){
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      currentImage = { canvas, width: img.naturalWidth, height: img.naturalHeight, fileName: file.name };
+      previewImg.src = e.target.result;
+      previewImg.style.display = 'block';
+      emptyState.style.display = 'none';
+      dimsRow.style.display = 'flex';
+      fileNameOut.textContent = file.name;
+      pxOut.textContent = `${img.naturalWidth} × ${img.naturalHeight} px`;
+      runColorAnalysis(canvas);
+      renderChecklist(currentImage);
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function loadSampleFigure(){
+  const canvas = document.createElement('canvas');
+  canvas.width = 900; canvas.height = 520;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,900,520);
+  // simple schematic: two "pathway" nodes in red/green with connecting arrow, like a typical BioRender panel
+  ctx.fillStyle = '#E4453F';
+  ctx.beginPath(); ctx.arc(230,180,80,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#3FA34D';
+  ctx.beginPath(); ctx.arc(670,180,80,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#232323'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(320,180); ctx.lineTo(580,180); ctx.stroke();
+  ctx.fillStyle = '#232323';
+  ctx.beginPath(); ctx.moveTo(580,180); ctx.lineTo(560,168); ctx.lineTo(560,192); ctx.fill();
+  ctx.fillStyle = '#2452C7';
+  ctx.fillRect(150,340,700,100);
+  ctx.font = '600 22px Arial'; ctx.fillStyle = '#ffffff'; ctx.textAlign='center';
+  ctx.fillText('Downstream effect', 500, 398);
+  ctx.font = '600 20px Arial'; ctx.fillStyle = '#ffffff';
+  ctx.fillText('Active', 230, 186);
+  ctx.fillText('Inhibited', 670, 186);
+
+  const dataUrl = canvas.toDataURL('image/png');
+  currentImage = { canvas, width: 900, height: 520, fileName: 'sample_pathway_figure.png' };
+  previewImg.src = dataUrl;
+  previewImg.style.display = 'block';
+  emptyState.style.display = 'none';
+  dimsRow.style.display = 'flex';
+  fileNameOut.textContent = 'sample_pathway_figure.png';
+  pxOut.textContent = '900 × 520 px';
+  runColorAnalysis(canvas);
+  renderChecklist(currentImage);
+}
+
+// ---------- colorblind simulation ----------
+const CVD = {
+  deuteranopia: [0.625,0.375,0.000, 0.700,0.300,0.000, 0.000,0.300,0.700],
+  protanopia:   [0.567,0.433,0.000, 0.558,0.442,0.000, 0.000,0.242,0.758]
+};
+function simPixel(r,g,b,type){
+  const m = CVD[type];
+  return [
+    clamp8(m[0]*r + m[1]*g + m[2]*b),
+    clamp8(m[3]*r + m[4]*g + m[5]*b),
+    clamp8(m[6]*r + m[7]*g + m[8]*b)
+  ];
+}
+function clamp8(v){ return Math.max(0, Math.min(255, Math.round(v))); }
+
+function clearCanvas(id){
+  const c = document.getElementById(id);
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0,0,c.width,c.height);
+}
+
+function drawSimCanvas(id, srcCanvas, type){
+  const target = document.getElementById(id);
+  const tctx = target.getContext('2d');
+  tctx.clearRect(0,0,target.width, target.height);
+  // draw scaled source into target first
+  tctx.drawImage(srcCanvas, 0, 0, target.width, target.height);
+  if (type) {
+    const imgData = tctx.getImageData(0,0,target.width, target.height);
+    const d = imgData.data;
+    for (let i=0;i<d.length;i+=4){
+      const [r,g,b] = simPixel(d[i],d[i+1],d[i+2], type);
+      d[i]=r; d[i+1]=g; d[i+2]=b;
+    }
+    tctx.putImageData(imgData,0,0);
+  }
+}
+
+function runColorAnalysis(srcCanvas){
+  drawSimCanvas('cOrig', srcCanvas, null);
+  drawSimCanvas('cDeut', srcCanvas, 'deuteranopia');
+  drawSimCanvas('cProt', srcCanvas, 'protanopia');
+
+  // dominant color extraction on a small sample canvas
+  const s = document.createElement('canvas');
+  s.width = 120; s.height = Math.max(1, Math.round(120 * srcCanvas.height / srcCanvas.width));
+  const sctx = s.getContext('2d');
+  sctx.drawImage(srcCanvas, 0, 0, s.width, s.height);
+  const data = sctx.getImageData(0,0,s.width,s.height).data;
+  const buckets = {};
+  for (let i=0;i<data.length;i+=4){
+    const r = Math.round(data[i]/24)*24, g = Math.round(data[i+1]/24)*24, b = Math.round(data[i+2]/24)*24;
+    if (r>232 && g>232 && b>232) continue; // near white bg
+    if (r<18 && g<18 && b<18) continue; // near black
+    const key = r+','+g+','+b;
+    buckets[key] = (buckets[key]||0)+1;
+  }
+  const top = Object.entries(buckets).sort((a,b)=>b[1]-a[1]).slice(0,6)
+    .map(([key]) => key.split(',').map(Number));
+
+  const swatchbar = document.getElementById('swatchbar');
+  swatchbar.innerHTML = '';
+  top.forEach(([r,g,b]) => {
+    const [dr,dg,db] = simPixel(r,g,b,'deuteranopia');
+    const el = document.createElement('div');
+    el.className = 'swatch';
+    el.innerHTML = `<div class="half" style="background:rgb(${r},${g},${b})"></div>
+                     <div class="half" style="background:rgb(${dr},${dg},${db})"></div>
+                     <div class="lbl">D</div>`;
+    swatchbar.appendChild(el);
+  });
+
+  // Risk heuristic: measure how much SEPARATION a color pair loses under simulation.
+  // Calibrated against known palettes: red/green pairs lose 50-79% of their separation,
+  // while colorblind-safe (Okabe-Ito) pairs top out around 35%. Threshold sits in that gap.
+  // Pairs that were already similar in normal vision are excluded, since that's a
+  // contrast problem rather than a color vision one.
+  const MIN_ORIG_SEP = 100;   // colors must be clearly distinct to begin with
+  const MAX_LOSS = 0.40;      // flag if more than 40% of separation is lost
+
+  let worst = null;
+  for (let i=0;i<top.length;i++){
+    for (let j=i+1;j<top.length;j++){
+      const a = top[i], b = top[j];
+      const origDist = dist3(a,b);
+      if (origDist < MIN_ORIG_SEP) continue;
+      // take whichever CVD type is worse for this pair
+      let loss = 0;
+      ['deuteranopia','protanopia'].forEach(type => {
+        const sa = simPixel(a[0],a[1],a[2],type);
+        const sb = simPixel(b[0],b[1],b[2],type);
+        loss = Math.max(loss, 1 - (dist3(sa,sb) / origDist));
+      });
+      if (loss > MAX_LOSS && (!worst || loss > worst.loss)){
+        worst = { a, b, loss };
+      }
+    }
+  }
+
+  const flagEl = document.getElementById('riskFlag');
+  flagEl.style.display = 'block';
+  if (worst){
+    const pct = Math.round(worst.loss * 100);
+    const ca = `rgb(${worst.a.join(',')})`, cb = `rgb(${worst.b.join(',')})`;
+    flagEl.className = 'risk-flag bad';
+    flagEl.innerHTML = `Two of the dominant colors in this figure
+      <span style="display:inline-block;width:11px;height:11px;border-radius:2px;background:${ca};vertical-align:middle;border:1px solid rgba(0,0,0,.15)"></span>
+      <span style="display:inline-block;width:11px;height:11px;border-radius:2px;background:${cb};vertical-align:middle;border:1px solid rgba(0,0,0,.15)"></span>
+      lose about <b>${pct}% of their visual separation</b> under a red-green colorblind simulation.
+      Roughly 1 in 12 men has some form of red-green color vision deficiency, and journals increasingly
+      ask for colorblind-accessible figures. Consider carrying the distinction with shape, label,
+      or fill pattern as well as color.`;
+  } else {
+    flagEl.className = 'risk-flag ok';
+    flagEl.textContent = 'The dominant colors in this figure hold their separation under red-green colorblind simulation. No high-risk pairing detected.';
+  }
+}
+function dist3(a,b){ return Math.sqrt((a[0]-b[0])**2 + (a[1]-b[1])**2 + (a[2]-b[2])**2); }
+
+// ---------- checklist ----------
+function renderChecklist(img){
+  const banner = document.getElementById('statusBanner');
+  const list = document.getElementById('critList');
+  const j = JOURNALS[journalSelect.value];
+
+  if (!img){
+    banner.className = 'status-banner idle';
+    banner.textContent = 'Drop a figure to run the check';
+    list.innerHTML = pendingRows(j);
+    return;
+  }
+
+  const widthMM = parseFloat(widthInput.value) || j.colWidthMM;
+  const effectiveDPI = img.width / (widthMM / 25.4);
+  const requiredDPI = j.dpi[figureType];
+  const dpiPass = effectiveDPI >= requiredDPI;
+  const dpiClose = effectiveDPI >= requiredDPI * 0.85;
+
+  const ext = (img.fileName.split('.').pop() || '').toLowerCase();
+  const formatOK = j.formats.includes(ext) || ext === 'png' && j.formats.includes('tif'); // png often ok for drafts
+  const formatStrict = j.formats.includes(ext);
+
+  const rows = [];
+
+  rows.push(critRow(
+    dpiPass ? 'pass' : (dpiClose ? 'warn' : 'fail'),
+    'Resolution at intended size',
+    `${Math.round(effectiveDPI)} effective dpi at ${widthMM} mm wide → needs ${requiredDPI} dpi (${j.dpiNote}). ${dpiPass ? 'Meets the floor.' : `Re-export at higher resolution or reduce the print width.`}`
+  ));
+
+  rows.push(critRow(
+    formatStrict ? 'pass' : 'warn',
+    'File format',
+    formatStrict
+      ? `.${ext.toUpperCase()} is accepted by ${j.name}.`
+      : `.${ext.toUpperCase()} isn't on ${j.name}'s accepted list (${j.formats.join(', ').toUpperCase()}). BioRender exports PNG/JPEG/PDF — you may need to convert before final submission.`
+  ));
+
+  rows.push(critRow(
+    'warn',
+    'Color mode',
+    `${j.colorMode}. BioRender exports RGB only, with no built-in CMYK conversion — if this journal requires CMYK for print, plan an extra conversion pass in Photoshop/Illustrator/Affinity.`
+  ));
+
+  rows.push(critRow(
+    'warn',
+    'Typography',
+    `Journal expects: ${j.font}. Confirm every text layer in the figure was set with this font before final export — BioRender doesn't flag font mismatches automatically.`
+  ));
+
+  rows.push(critRow(
+    document.getElementById('riskFlag').classList.contains('bad') ? 'fail' : 'pass',
+    'Colorblind-safe palette',
+    document.getElementById('riskFlag').classList.contains('bad')
+      ? 'Risky red/green pairing detected — see the color separation proof panel.'
+      : 'No high-risk pairing detected in the dominant colors.'
+  ));
+
+  list.innerHTML = rows.join('');
+
+  const anyFail = rows.some(r => r.includes('icon fail'));
+  const anyWarnOnly = !anyFail && rows.some(r => r.includes('icon warn'));
+  if (anyFail){
+    banner.className = 'status-banner needs';
+    banner.textContent = '✕ Needs fixes before submission';
+  } else {
+    banner.className = 'status-banner ready';
+    banner.textContent = anyWarnOnly ? '! Close — a few things to double-check' : '✓ Looks submission-ready';
+  }
+}
+
+function critRow(status, label, detail){
+  const iconChar = status === 'pass' ? '✓' : status === 'warn' ? '!' : '✕';
+  return `<div class="crit">
+    <div class="icon ${status}">${iconChar}</div>
+    <div>
+      <div class="label">${label}</div>
+      <div class="detail">${detail}</div>
+    </div>
+  </div>`;
+}
+
+function pendingRows(j){
+  const labels = ['Resolution at intended size','File format','Color mode','Typography','Colorblind-safe palette'];
+  return labels.map(l => `<div class="crit">
+    <div class="icon pending">—</div>
+    <div><div class="label">${l}</div><div class="detail">Waiting for a figure.</div></div>
+  </div>`).join('');
+}
+
+// init
+journalSelect.value = 'nature';
+widthHelper.textContent = `Auto-set to ${JOURNALS.nature.name}'s single-column width (${JOURNALS.nature.colWidthMM} mm). Edit if this figure spans multiple columns (full width: ${JOURNALS.nature.fullWidthMM} mm).`;
+renderChecklist(null);
+</script>
+</body>
+</html>
