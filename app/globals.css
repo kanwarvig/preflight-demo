@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: "Geist", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: "Source Serif 4", Georgia, ui-serif, serif;
   --font-sans: "Geist", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, monospace;
   --color-background: var(--background);
@@ -34,40 +34,99 @@
 }
 
 :root {
-  --background: oklch(.975 .006 245);
-  --foreground: oklch(.2 .035 250);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(.19 .02 255);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(.19 .02 255);
-  --primary: oklch(.49 .16 247);
-  --primary-foreground: oklch(.985 0 0);
-  --secondary: oklch(.95 .018 235);
-  --secondary-foreground: oklch(.26 .035 255);
-  --muted: oklch(.96 .006 255);
-  --muted-foreground: oklch(.5 .025 255);
-  --accent: oklch(.93 .035 220);
-  --accent-foreground: oklch(.31 .09 260);
+  --background: #ffffff;
+  --foreground: #17191c;
+  --card: #f2f2f3;
+  --card-foreground: #17191c;
+  --popover: #ffffff;
+  --popover-foreground: #17191c;
+  --primary: #17191c;
+  --primary-foreground: #ffffff;
+  --secondary: #fafafb;
+  --secondary-foreground: #17191c;
+  --muted: #f2f2f3;
+  --muted-foreground: #777b86;
+  --accent: #fbe1d1;
+  --accent-foreground: #5d2a1a;
   --destructive: oklch(.58 .23 27);
-  --border: oklch(.9 .012 255);
-  --input: oklch(.9 .012 255);
-  --ring: oklch(.61 .15 247);
-  --radius: .625rem;
+  --border: #e8e8e9;
+  --input: #ececec;
+  --ring: #17191c;
+  --radius: 1.5rem;
+  --paper: #ffffff;
+  --mist: #f2f2f3;
+  --fog: #fafafb;
+  --slate: #777b86;
+  --ash: #979799;
+  --peach: #fbe1d1;
+  --sienna: #5d2a1a;
+  --artifact-shadow: 0 0 0 1px rgba(4,23,43,.05), 0 20px 25px -5px rgba(0,0,0,.10), 0 8px 10px -6px rgba(0,0,0,.10);
 }
 
 @layer base {
   * { @apply border-border outline-ring/50; }
-  html { @apply font-sans; }
-  body { @apply bg-background text-foreground; margin: 0; }
+  html { @apply font-sans; scroll-behavior: smooth; }
+  body { @apply bg-background text-foreground; margin: 0; font-weight: 400; }
   button, [role="button"] { touch-action: manipulation; }
+  h1, h2 { font-family: var(--font-source-serif), Georgia, ui-serif, serif; font-weight: 400; }
+  h1 { letter-spacing: -.025em; }
+  h2 { letter-spacing: -.015em; }
 }
 
 .scientific-grid {
-  background-image:
-    linear-gradient(to right, color-mix(in oklch, var(--border) 34%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in oklch, var(--border) 34%, transparent) 1px, transparent 1px);
-  background-size: 32px 32px;
+  background: var(--paper);
 }
+
+.editorial-shell { max-width: 1200px; }
+.editorial-kicker { color: var(--ash); font-size: 12px; font-weight: 450; letter-spacing: .12em; text-transform: uppercase; }
+.editorial-display { font-family: var(--font-source-serif), Georgia, serif; font-size: clamp(3rem, 7vw, 5.625rem); font-weight: 400; line-height: .98; letter-spacing: -.035em; }
+.editorial-display em { font-weight: 400; }
+.artifact { background: var(--paper); border: 0; border-radius: 20px; box-shadow: var(--artifact-shadow); }
+.mist-card { background: var(--mist); border: 0; border-radius: 24px; box-shadow: none; }
+.peach-card { background: var(--peach); color: var(--sienna); border: 0; border-radius: 24px; box-shadow: none; }
+.pill-action { border-radius: 9999px !important; min-height: 42px; padding-inline: 20px !important; font-weight: 430 !important; }
+.quiet-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+.editorial-root > header {
+  background: var(--paper) !important;
+  color: var(--foreground) !important;
+  border-color: transparent !important;
+}
+.editorial-root > header > div,
+.editorial-root > footer > div { max-width: 1200px !important; }
+.editorial-root > header [class*="bg-cyan"],
+.editorial-root > header [class*="border-cyan"] { background: var(--peach) !important; border-color: transparent !important; }
+.editorial-root > header [class*="text-cyan"],
+.editorial-root > header [class*="text-emerald"] { color: var(--sienna) !important; }
+.editorial-root [data-slot="button"] { border-radius: 9999px; font-weight: 430; }
+.editorial-root [data-slot="card"] { border-radius: 24px; border-color: transparent; box-shadow: none; ring-color: transparent; }
+.editorial-root [data-slot="card-title"] { font-weight: 400; letter-spacing: -.015em; }
+.editorial-root [data-slot="card-description"],
+.editorial-root .text-slate-400,
+.editorial-root .text-slate-500,
+.editorial-root .text-slate-600 { color: var(--slate) !important; }
+.editorial-root .bg-slate-950,
+.editorial-root .bg-slate-900,
+.editorial-root .from-slate-900,
+.editorial-root .to-slate-800 { background: var(--mist) !important; background-image: none !important; color: var(--foreground) !important; }
+.editorial-root .bg-slate-800,
+.editorial-root .bg-slate-700 { background: var(--fog) !important; color: var(--foreground) !important; }
+.editorial-root .border-slate-800,
+.editorial-root .border-slate-700 { border-color: #dededf !important; }
+.editorial-root .text-white { color: var(--foreground) !important; }
+.editorial-root .text-cyan-200,
+.editorial-root .text-cyan-300,
+.editorial-root .text-indigo-200,
+.editorial-root .text-indigo-600 { color: var(--foreground) !important; }
+.editorial-root [class*="border-indigo"][data-slot="card"] { background: var(--peach) !important; color: var(--sienna) !important; }
+.editorial-root [class*="border-indigo"][data-slot="card"] [class*="bg-indigo"] { background: var(--sienna) !important; }
+.editorial-root [class*="border-indigo"][data-slot="card"] [class*="text-indigo"] { color: var(--sienna) !important; }
+.editorial-root .upload-artifact h2 { font-size: 26px; }
+.editorial-root .upload-artifact > div > span { background: var(--peach) !important; color: var(--sienna) !important; }
+.editorial-root .upload-artifact [data-slot="button"]:first-of-type { background: var(--foreground) !important; color: var(--paper) !important; }
+.editorial-root .upload-artifact [data-slot="button"]:last-of-type { background: transparent !important; border-color: var(--foreground) !important; color: var(--foreground) !important; }
+.editorial-root footer { background: var(--fog) !important; border-color: transparent !important; margin-top: 80px; }
+.workflow-guide { box-shadow: 0 12px 28px rgb(23 25 28 / .05); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

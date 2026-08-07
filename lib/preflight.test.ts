@@ -37,9 +37,10 @@ describe("preflight analysis", () => {
     expect(checks.find((check) => check.id === "color-mode")?.action).toContain("converted to CMYK");
   });
 
-  it("keeps non-Nature publisher profiles explicitly unverified", () => {
-    expect(JOURNALS.filter((journal) => journal.id !== "nature").every((journal) => !journal.verified)).toBe(true);
-    expect(JOURNALS.find((journal) => journal.id === "cell")?.name).toContain("unverified");
+  it("only presents publisher rules as verified when an official source is attached", () => {
+    expect(JOURNALS.filter((journal) => journal.verified).every((journal) => Boolean(journal.sourceUrl && journal.sourceChecked))).toBe(true);
+    expect(JOURNALS.find((journal) => journal.id === "nature-communications")?.dpi.diagram).toBe(1200);
+    expect(JOURNALS.find((journal) => journal.id === "custom")?.name).toContain("No publisher target");
   });
 
   it("summarizes only export-derived checks in the measured score", () => {
