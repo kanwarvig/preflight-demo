@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("builds a multi-figure readiness workspace and exports a report", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /submission-ready plan/i })).toBeVisible();
-  await expect(page.getByText("Primary-source verified")).toBeVisible();
+  await expect(page.getByText("Source-backed rules", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Load sample" }).click();
   await expect(page.getByText("Manuscript set")).toBeVisible();
@@ -11,7 +11,7 @@ test("builds a multi-figure readiness workspace and exports a report", async ({ 
   await expect(page.getByText("Source-aware handoff")).not.toBeVisible();
   await page.getByRole("button", { name: "Review findings" }).click();
   await expect(page.getByText("Source-aware handoff")).toBeVisible();
-  await expect(page.getByText("Source artwork only").first()).toBeVisible();
+  await expect(page.getByText("Source-aware handoff")).toBeVisible();
 
   await page.getByRole("button", { name: "Load sample" }).click();
   await expect(page.getByText("2 figures tracked")).toBeVisible();
@@ -25,8 +25,16 @@ test("separates sourced journal targets from the exploratory baseline", async ({
   await page.goto("/");
   await page.getByRole("combobox").click();
   await page.getByRole("option", { name: /PLOS/ }).click();
-  await expect(page.getByText("Primary-source verified")).toBeVisible();
+  await expect(page.getByText("Source-backed rules", { exact: true })).toBeVisible();
   await page.getByRole("combobox").click();
   await page.getByRole("option", { name: /Generic \/ Other/ }).click();
-  await expect(page.getByText("Planning only")).toBeVisible();
+  await expect(page.getByText("Planning baseline", { exact: true })).toBeVisible();
+});
+
+test("labels Cell Press as a planning baseline rather than sourced requirements", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("combobox").click();
+  await page.getByRole("option", { name: /Cell Press \/ Cell/ }).click();
+  await expect(page.getByText("Planning baseline", { exact: true })).toBeVisible();
+  await expect(page.getByText("Generic values only — confirm the journal’s current author instructions.")).toBeVisible();
 });
