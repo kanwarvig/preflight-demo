@@ -121,6 +121,7 @@ section.panel{
   transition:border-color .15s ease;
 }
 .stage.drag-over{ border-color:var(--cal-blue); }
+.stage.has-file{cursor:default;border-style:solid;}
 .stage .crop{position:absolute; width:16px; height:16px; border-color:var(--cal-blue);}
 .stage .crop.tl{top:8px; left:8px; border-top:2px solid var(--cal-blue); border-left:2px solid var(--cal-blue);}
 .stage .crop.tr{top:8px; right:8px; border-top:2px solid var(--cal-blue); border-right:2px solid var(--cal-blue);}
@@ -347,6 +348,8 @@ section.panel{box-shadow:0 18px 50px rgba(35,37,44,.07);overflow:hidden;}
 .stage .empty button:focus-visible,.seg button:focus-visible,.reset:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--cal-blue);outline-offset:2px;}
 .stage .empty .big{font-size:17px;}
 .upload-note{margin-top:12px;font-size:11.5px;color:var(--ink-faint);}
+.upload-error{display:none;margin:12px 0 0;padding:9px 11px;border-radius:6px;background:var(--fail-soft);color:var(--fail);font-size:12px;line-height:1.45;}
+.upload-error.visible{display:block;}
 .status-banner{position:relative;padding-right:40px;}
 .status-banner::after{content:'';position:absolute;right:16px;top:50%;width:8px;height:8px;border-radius:50%;background:currentColor;transform:translateY(-50%);box-shadow:0 0 0 4px rgba(255,255,255,.6);}
 .crit{transition:background .15s ease;}
@@ -410,6 +413,7 @@ footer{display:flex;gap:14px;align-items:flex-start;}
           <span id="pxOut">— × — px</span>
           <button type="button" class="reset" id="resetBtn">Remove</button>
         </div>
+        <p class="upload-error" id="uploadError" role="alert"></p>
       </div>
 
       <div class="proof">
@@ -417,15 +421,15 @@ footer{display:flex;gap:14px;align-items:flex-start;}
         <div class="swatchbar" id="swatchbar"></div>
         <div class="thumbs">
           <div class="thumb-box">
-            <canvas id="cOrig" width="220" height="140"></canvas>
+            <canvas id="cOrig" width="220" height="140" role="img" aria-label="Original figure preview"></canvas>
             <div class="cap">Original</div>
           </div>
           <div class="thumb-box">
-            <canvas id="cDeut" width="220" height="140"></canvas>
+            <canvas id="cDeut" width="220" height="140" role="img" aria-label="Approximate deuteranopia figure preview"></canvas>
             <div class="cap">Deuteranopia sim.</div>
           </div>
           <div class="thumb-box">
-            <canvas id="cProt" width="220" height="140"></canvas>
+            <canvas id="cProt" width="220" height="140" role="img" aria-label="Approximate protanopia figure preview"></canvas>
             <div class="cap">Protanopia sim.</div>
           </div>
         </div>
@@ -443,8 +447,8 @@ footer{display:flex;gap:14px;align-items:flex-start;}
         <div class="step">
           <label>03 — Figure type</label>
           <div class="seg">
-            <button type="button" class="active" data-type="diagram">Diagram / schematic</button>
-            <button type="button" data-type="photo">Photo / microscopy</button>
+            <button type="button" class="active" data-type="diagram" aria-pressed="true">Diagram / schematic</button>
+            <button type="button" data-type="photo" aria-pressed="false">Photo / microscopy</button>
           </div>
         </div>
         <div class="step">
@@ -559,8 +563,12 @@ const fileInput = document.getElementById('fileInput');
 const dimsRow = document.getElementById('dimsRow');
 const fileNameOut = document.getElementById('fileNameOut');
 const pxOut = document.getElementById('pxOut');
+const uploadError = document.getElementById('uploadError');
 
-document.getElementById('browseBtn').addEventListener('click', () => fileInput.click());
+document.getElementById('browseBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  fileInput.click();
+});
 stage.addEventListener('click', (e) => { if (!currentImage) fileInput.click(); });
 stage.addEventListener('keydown', (e) => {
   if (!currentImage && (e.key === 'Enter' || e.key === ' ')) {
@@ -583,11 +591,14 @@ stage.addEventListener('drop', (e) => {
 document.getElementById('resetBtn').addEventListener('click', (e) => {
   e.stopPropagation();
   currentImage = null;
+  fileInput.value = '';
+  stage.classList.remove('has-file');
   previewImg.style.display = 'none';
   emptyState.style.display = 'block';
   dimsRow.style.display = 'none';
   document.getElementById('riskFlag').style.display = 'none';
   document.getElementById('swatchbar').innerHTML = '';
+  clearUploadError();
   clearCanvas('cOrig'); clearCanvas('cDeut'); clearCanvas('cProt');
   renderChecklist(null);
 });
@@ -599,8 +610,12 @@ document.getElementById('sampleBtn').addEventListener('click', (e) => {
 
 document.querySelectorAll('.seg button').forEach(btn => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.seg button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.seg button').forEach(b => {
+      b.classList.remove('active');
+      b.setAttribute('aria-pressed', 'false');
+    });
     btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
     figureType = btn.dataset.type;
     renderChecklist(currentImage);
   });
@@ -615,6 +630,12 @@ journalSelect.addEventListener('change', () => {
 widthInput.addEventListener('input', () => renderChecklist(currentImage));
 
 function loadFile(file){
+  clearUploadError();
+  if (!/\.(png|jpe?g|tiff?)$/i.test(file.name)) {
+    showUploadError('Choose a PNG, JPG, JPEG, TIF, or TIFF figure export.');
+    fileInput.value = '';
+    return;
+  }
   const reader = new FileReader();
   reader.onload = (e) => {
     const img = new Image();
@@ -625,6 +646,7 @@ function loadFile(file){
       const ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0);
       currentImage = { canvas, width: img.naturalWidth, height: img.naturalHeight, fileName: file.name };
+      stage.classList.add('has-file');
       previewImg.src = e.target.result;
       previewImg.style.display = 'block';
       emptyState.style.display = 'none';
@@ -634,12 +656,28 @@ function loadFile(file){
       runColorAnalysis(canvas);
       renderChecklist(currentImage);
     };
+    img.onerror = () => {
+      showUploadError('This browser could not preview that image. TIFF support varies by browser; try a PNG or JPG export for this prototype.');
+      fileInput.value = '';
+    };
     img.src = e.target.result;
   };
+  reader.onerror = () => showUploadError('The file could not be read. Try exporting the figure again.');
   reader.readAsDataURL(file);
 }
 
+function showUploadError(message){
+  uploadError.textContent = message;
+  uploadError.classList.add('visible');
+}
+
+function clearUploadError(){
+  uploadError.textContent = '';
+  uploadError.classList.remove('visible');
+}
+
 function loadSampleFigure(){
+  clearUploadError();
   const canvas = document.createElement('canvas');
   canvas.width = 900; canvas.height = 520;
   const ctx = canvas.getContext('2d');
@@ -663,6 +701,7 @@ function loadSampleFigure(){
 
   const dataUrl = canvas.toDataURL('image/png');
   currentImage = { canvas, width: 900, height: 520, fileName: 'sample_pathway_figure.png' };
+  stage.classList.add('has-file');
   previewImg.src = dataUrl;
   previewImg.style.display = 'block';
   emptyState.style.display = 'none';
