@@ -1,31 +1,40 @@
 # Preflight demo
 
-A static, browser-only prototype for checking scientific figure exports against common journal submission constraints. It previews effective DPI, file-format fit, print width, and approximate red-green color-vision separation.
+A production-oriented Next.js App Router prototype for checking scientific figure exports against common journal submission constraints. The browser-only analysis estimates effective DPI, format fit, print width, and dominant-color accessibility without sending unpublished figures to a server.
 
-## Run locally
+## Stack
 
-Open `index.html` directly, or serve the directory with any static server:
+- Next.js 16 App Router, React 19, and TypeScript
+- shadcn/ui with Radix primitives and Tailwind CSS
+- `react-dropzone` for accessible file selection and drag-and-drop
+- Canvas and `createImageBitmap` for local image analysis
+- Vitest for analysis-unit coverage
 
-```sh
-npx serve .
-```
-
-## Validate
+## Development
 
 ```sh
 npm install
+npm run dev
+```
+
+Then open `http://localhost:3000`.
+
+## Verification
+
+```sh
 npm run check
 ```
 
-The same validation runs in GitHub Actions on pushes and pull requests.
+This runs linting, TypeScript checks, unit tests, and a production build. GitHub Actions runs the same quality gates on pushes and pull requests.
 
-## Deploy
+## Deployment
 
-The project is intentionally build-free. Import the repository into Vercel and use the default static settings; `index.html` is served from the repository root.
+The repository is connected to Vercel and uses the standard Next.js build settings.
 
-## Notes
+## Important notes
 
-- Uploaded figures are processed locally in the browser and are not sent to a server.
-- Journal guidance changes. Confirm requirements against the target journal before submission.
-- The color-vision simulation is illustrative rather than clinical.
+- Uploaded figures remain in the browser and are never sent to an application server.
+- TIFF decoding depends on the browser. PNG, JPEG, and WebP are the most reliable preview formats.
+- Journal guidance changes; confirm requirements with the current author instructions.
+- Color-vision simulation is illustrative rather than clinical.
 - This is a concept prototype and is not an official BioRender product.
