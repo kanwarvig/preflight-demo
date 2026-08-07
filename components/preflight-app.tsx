@@ -52,11 +52,11 @@ function readableFigureName(fileName: string) {
 }
 
 function FigureDetails({ figure, fallbackWidth, onChange }: { figure: FigureRecord; fallbackWidth: number; onChange: (changes: Partial<FigureRecord>) => void }) {
-  return <Card className="border-slate-200 shadow-none" data-testid="figure-metadata"><CardContent className="grid gap-3 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(170px,.7fr)_120px] sm:items-end"><div className="min-w-0"><p className="font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-primary">Selected figure</p><p className="mt-1 truncate text-sm font-semibold">{readableFigureName(figure.fileName)}</p><p className="mt-0.5 font-mono text-xs text-slate-500">{figure.analysis.width} × {figure.analysis.height} px · {getExtension(figure.fileName).toUpperCase()}</p></div><div className="grid grid-cols-2 gap-2"><Button size="sm" variant={figure.figureType === "diagram" ? "default" : "outline"} onClick={() => onChange({ figureType: "diagram" })}>Diagram</Button><Button size="sm" variant={figure.figureType === "photo" ? "default" : "outline"} onClick={() => onChange({ figureType: "photo" })}>Photo</Button></div><label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">Final width (mm)<input className="mt-1 h-8 w-full rounded-md border bg-white px-2 font-mono text-sm text-slate-900" type="number" min="20" max="300" value={figure.widthMm} onChange={(event) => onChange({ widthMm: Math.max(20, Math.min(300, Number(event.target.value) || fallbackWidth)) })} /></label></CardContent></Card>;
+  return <Card className="rounded-t-none border-t-0 border-slate-200 shadow-none" data-testid="figure-metadata"><CardContent className="grid gap-3 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(170px,.7fr)_120px] sm:items-end"><div className="min-w-0"><p className="font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-primary">Selected figure</p><p className="mt-1 truncate text-sm font-semibold">{readableFigureName(figure.fileName)}</p><p className="mt-0.5 font-mono text-xs text-slate-500">{figure.analysis.width} × {figure.analysis.height} px · {getExtension(figure.fileName).toUpperCase()}</p></div><div className="grid grid-cols-2 gap-2"><Button size="sm" variant={figure.figureType === "diagram" ? "default" : "outline"} onClick={() => onChange({ figureType: "diagram" })}>Diagram</Button><Button size="sm" variant={figure.figureType === "photo" ? "default" : "outline"} onClick={() => onChange({ figureType: "photo" })}>Photo</Button></div><label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">Final width (mm)<input className="mt-1 h-8 w-full rounded-md border bg-white px-2 font-mono text-sm text-slate-900" type="number" min="20" max="300" value={figure.widthMm} onChange={(event) => onChange({ widthMm: Math.max(20, Math.min(300, Number(event.target.value) || fallbackWidth)) })} /></label></CardContent></Card>;
 }
 
 function FigurePreview({ figure }: { figure: FigureRecord }) {
-  return <Card className="min-w-0 self-end overflow-hidden border-0 shadow-sm ring-1 ring-slate-200" data-testid="figure-preview"><div className="relative aspect-[4/3] bg-slate-950"><Image src={figure.analysis.previewUrl} alt={`Preview of ${figure.fileName}`} fill unoptimized className="object-contain p-4" /></div><CardContent className="flex min-h-16 items-end p-4"><p className="truncate text-lg font-medium">{readableFigureName(figure.fileName)}</p></CardContent></Card>;
+  return <Card className="min-w-0 overflow-hidden rounded-b-none border-0 shadow-none ring-0" data-testid="figure-preview"><div className="relative h-[220px] bg-slate-950 sm:h-[280px]"><Image src={figure.analysis.previewUrl} alt={`Preview of ${figure.fileName}`} fill unoptimized className="object-contain p-3" /></div><CardContent className="flex min-h-14 items-end p-4"><p className="truncate text-lg font-medium">{readableFigureName(figure.fileName)}</p></CardContent></Card>;
 }
 
 function Comparison({ figure, checks, journal }: { figure: FigureRecord; checks: CheckResult[]; journal: Journal }) {
@@ -218,11 +218,13 @@ export function PreflightApp() {
             <UploadZone phase={phase} onFiles={addFiles} onSample={() => addFiles([createSampleFile()])} />
           </div>
           {selected && <>
-            <div className="min-w-0 self-start space-y-3">
-              <FigurePreview figure={selected} />
-              <FigureDetails figure={selected} fallbackWidth={journal.columnWidthMm} onChange={updateSelected} />
+            <div className="min-w-0 self-start space-y-5">
+              <div className="overflow-hidden rounded-xl shadow-sm ring-1 ring-slate-200">
+                <FigurePreview figure={selected} />
+                <FigureDetails figure={selected} fallbackWidth={journal.columnWidthMm} onChange={updateSelected} />
+              </div>
+              <div className="min-w-0" data-testid="journal-target-match"><Comparison figure={selected} checks={checks} journal={journal} /></div>
             </div>
-            <div className="min-w-0 xl:col-span-2" data-testid="journal-target-match"><Comparison figure={selected} checks={checks} journal={journal} /></div>
             {workspaceStep === "resolve" && <>
               <SourceAware figure={selected} onToggle={toggleConfirmation} />
               <Card className="border-slate-200 shadow-none"><CardHeader><div className="flex items-center gap-2"><Sparkles className="size-4 text-primary" /><CardTitle className="text-base">Profile provenance</CardTitle></div></CardHeader><CardContent className="text-sm leading-6 text-slate-600"><p>{journal.note}</p>{journal.sources.map((source) => <a key={source.url} className="mt-3 flex items-center gap-1 font-medium text-primary hover:underline" href={source.url} target="_blank" rel="noreferrer">Open {source.label} <ExternalLink className="size-3" /></a>)}<p className="mt-3 rounded-md bg-slate-100 p-3 text-xs"><b>Report language:</b> “verified” means the check is mapped to primary guidance and measurable from the uploaded export—not that submission is certified.</p></CardContent></Card>
