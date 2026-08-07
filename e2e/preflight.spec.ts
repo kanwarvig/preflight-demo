@@ -7,7 +7,9 @@ test("builds a multi-figure readiness workspace and exports a report", async ({ 
 
   await page.getByRole("button", { name: "Load sample" }).click();
   await expect(page.getByText("Manuscript set")).toBeVisible();
-  await expect(page.getByText("Current vs target")).toBeVisible();
+  await expect(page.getByText("Journal target match")).toBeVisible();
+  await expect(page.getByText("Source-aware handoff")).not.toBeVisible();
+  await page.getByRole("button", { name: "Review findings" }).click();
   await expect(page.getByText("Source-aware handoff")).toBeVisible();
   await expect(page.getByText("Source artwork only").first()).toBeVisible();
 
@@ -19,9 +21,12 @@ test("builds a multi-figure readiness workspace and exports a report", async ({ 
   expect((await download).suggestedFilename()).toBe("preflight-manuscript-report.html");
 });
 
-test("labels publisher planning profiles as unverified", async ({ page }) => {
+test("separates sourced journal targets from the exploratory baseline", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("combobox").click();
-  await page.getByRole("option", { name: /Cell Press/ }).click();
+  await page.getByRole("option", { name: /Nature Communications/ }).click();
+  await expect(page.getByText("Primary-source verified")).toBeVisible();
+  await page.getByRole("combobox").click();
+  await page.getByRole("option", { name: /No publisher target/ }).click();
   await expect(page.getByText("Planning only")).toBeVisible();
 });
