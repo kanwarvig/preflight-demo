@@ -34,25 +34,25 @@
 }
 
 :root {
-  --background: oklch(.99 .003 250);
-  --foreground: oklch(.19 .02 255);
+  --background: oklch(.975 .006 245);
+  --foreground: oklch(.2 .035 250);
   --card: oklch(1 0 0);
   --card-foreground: oklch(.19 .02 255);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(.19 .02 255);
-  --primary: oklch(.51 .2 261);
+  --primary: oklch(.49 .16 247);
   --primary-foreground: oklch(.985 0 0);
-  --secondary: oklch(.965 .01 255);
+  --secondary: oklch(.95 .018 235);
   --secondary-foreground: oklch(.26 .035 255);
   --muted: oklch(.96 .006 255);
   --muted-foreground: oklch(.5 .025 255);
-  --accent: oklch(.95 .025 255);
+  --accent: oklch(.93 .035 220);
   --accent-foreground: oklch(.31 .09 260);
   --destructive: oklch(.58 .23 27);
   --border: oklch(.9 .012 255);
   --input: oklch(.9 .012 255);
-  --ring: oklch(.62 .18 260);
-  --radius: .75rem;
+  --ring: oklch(.61 .15 247);
+  --radius: .625rem;
 }
 
 @layer base {
@@ -60,6 +60,13 @@
   html { @apply font-sans; }
   body { @apply bg-background text-foreground; margin: 0; }
   button, [role="button"] { touch-action: manipulation; }
+}
+
+.scientific-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in oklch, var(--border) 34%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklch, var(--border) 34%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px;
 }
 
 @media (prefers-reduced-motion: reduce) {
