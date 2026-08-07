@@ -52,7 +52,7 @@ function readableFigureName(fileName: string) {
 }
 
 function FigureDetails({ figure, fallbackWidth, onChange }: { figure: FigureRecord; fallbackWidth: number; onChange: (changes: Partial<FigureRecord>) => void }) {
-  return <Card className="border-slate-200 shadow-none" data-testid="figure-metadata"><CardHeader className="pb-3"><p className="font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-primary">Selected figure</p><CardTitle className="truncate text-base">{readableFigureName(figure.fileName)}</CardTitle><CardDescription className="font-mono text-xs">{figure.analysis.width} × {figure.analysis.height} px · {getExtension(figure.fileName).toUpperCase()}</CardDescription></CardHeader><CardContent className="pt-0"><div className="grid grid-cols-2 gap-2"><Button variant={figure.figureType === "diagram" ? "default" : "outline"} onClick={() => onChange({ figureType: "diagram" })}>Diagram</Button><Button variant={figure.figureType === "photo" ? "default" : "outline"} onClick={() => onChange({ figureType: "photo" })}>Photo</Button></div><label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-slate-500">Final width (mm)<input className="mt-2 h-9 w-full rounded-md border bg-white px-3 font-mono text-sm" type="number" min="20" max="300" value={figure.widthMm} onChange={(event) => onChange({ widthMm: Math.max(20, Math.min(300, Number(event.target.value) || fallbackWidth)) })} /></label></CardContent></Card>;
+  return <Card className="border-slate-200 shadow-none" data-testid="figure-metadata"><CardContent className="grid gap-3 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(170px,.7fr)_120px] sm:items-end"><div className="min-w-0"><p className="font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-primary">Selected figure</p><p className="mt-1 truncate text-sm font-semibold">{readableFigureName(figure.fileName)}</p><p className="mt-0.5 font-mono text-xs text-slate-500">{figure.analysis.width} × {figure.analysis.height} px · {getExtension(figure.fileName).toUpperCase()}</p></div><div className="grid grid-cols-2 gap-2"><Button size="sm" variant={figure.figureType === "diagram" ? "default" : "outline"} onClick={() => onChange({ figureType: "diagram" })}>Diagram</Button><Button size="sm" variant={figure.figureType === "photo" ? "default" : "outline"} onClick={() => onChange({ figureType: "photo" })}>Photo</Button></div><label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">Final width (mm)<input className="mt-1 h-8 w-full rounded-md border bg-white px-2 font-mono text-sm text-slate-900" type="number" min="20" max="300" value={figure.widthMm} onChange={(event) => onChange({ widthMm: Math.max(20, Math.min(300, Number(event.target.value) || fallbackWidth)) })} /></label></CardContent></Card>;
 }
 
 function FigurePreview({ figure }: { figure: FigureRecord }) {
@@ -212,14 +212,16 @@ export function PreflightApp() {
           <div><p className="font-mono text-[10px] font-bold tracking-[.18em] text-primary">{workspaceStep === "compare" ? "STEP 04 OF 05" : "STEP 05 OF 05"}</p><h2 className="mt-1 text-xl text-[#17191c]">{workspaceStep === "compare" ? "Compare each export with the journal target" : "Resolve findings and confirm the source handoff"}</h2><p className="mt-1 text-sm text-[#777b86]">{workspaceStep === "compare" ? "Start with observed export facts. Source-artwork questions appear only in the final handoff step." : "Work through the prioritized issues, then export the evidence-labelled report."}</p></div>
           <Button className="pill-action shrink-0" onClick={() => setWorkspaceStep((current) => current === "compare" ? "resolve" : "compare")}>{workspaceStep === "compare" ? "Review findings" : "Back to comparison"} <ArrowRight className={cn("size-4", workspaceStep === "resolve" && "-rotate-180")} /></Button>
         </section>
-        <div className="grid min-w-0 gap-5 xl:grid-cols-[360px_minmax(0,1fr)] xl:items-end" data-testid="loaded-workspace">
+        <div className="grid min-w-0 gap-5 xl:grid-cols-[360px_minmax(0,1fr)]" data-testid="loaded-workspace">
           <div className="min-w-0 space-y-4" data-testid="manuscript-controls">
             <FigureRail figures={figures} selectedId={selected?.id} journalId={journalId} onSelect={setSelectedId} onRemove={(id) => { const next = figures.filter((item) => item.id !== id); setFigures(next); setSelectedId(next[0]?.id); }} />
-            {selected && <FigureDetails figure={selected} fallbackWidth={journal.columnWidthMm} onChange={updateSelected} />}
             <UploadZone phase={phase} onFiles={addFiles} onSample={() => addFiles([createSampleFile()])} />
           </div>
           {selected && <>
-            <FigurePreview figure={selected} />
+            <div className="min-w-0 self-start space-y-3">
+              <FigurePreview figure={selected} />
+              <FigureDetails figure={selected} fallbackWidth={journal.columnWidthMm} onChange={updateSelected} />
+            </div>
             <div className="min-w-0 xl:col-span-2" data-testid="journal-target-match"><Comparison figure={selected} checks={checks} journal={journal} /></div>
             {workspaceStep === "resolve" && <>
               <SourceAware figure={selected} onToggle={toggleConfirmation} />

@@ -13,15 +13,20 @@ test("builds a multi-figure readiness workspace and exports a report", async ({ 
     const box = (testId: string) => document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)!.getBoundingClientRect();
     const controls = box("manuscript-controls");
     const preview = box("figure-preview");
+    const metadata = box("figure-metadata");
     const comparison = box("journal-target-match");
     return {
-      bottomDifference: Math.abs(controls.bottom - preview.bottom),
+      topDifference: Math.abs(controls.top - preview.top),
+      metadataBelowPreview: metadata.top >= preview.bottom,
+      metadataGap: metadata.top - preview.bottom,
       comparisonStartsWithControls: Math.abs(comparison.left - controls.left),
       comparisonEndsWithPreview: Math.abs(comparison.right - preview.right),
       comparisonBelowWorkspace: comparison.top >= Math.max(controls.bottom, preview.bottom),
     };
   });
-  expect(desktopLayout.bottomDifference).toBeLessThan(2);
+  expect(desktopLayout.topDifference).toBeLessThan(2);
+  expect(desktopLayout.metadataBelowPreview).toBe(true);
+  expect(desktopLayout.metadataGap).toBeLessThan(20);
   expect(desktopLayout.comparisonStartsWithControls).toBeLessThan(2);
   expect(desktopLayout.comparisonEndsWithPreview).toBeLessThan(2);
   expect(desktopLayout.comparisonBelowWorkspace).toBe(true);
