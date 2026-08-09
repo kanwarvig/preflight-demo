@@ -1,112 +1,126 @@
 import { describe, expect, it } from "vitest";
 
-import { buildChecks, effectiveDpi, extractPalette, findColorRisk, JOURNALS, prioritizeChecks, simulateColor, summarizeChecks } from "@/lib/preflight";
+import { buildChecks, effectiveDpi, extractPalette, findColorRisk, JOURNALS, prioritizeChecks, simulateColor, summarizeChecks, type ArtworkType, type VectorInspection } from "@/lib/preflight";
 
-describe("preflight analysis", () => {
-  it("calculates effective print resolution", () => {
+const journal = (id: string) => JOURNALS.find((item) => item.id === id)!;
+const checks = (id: string, options: Partial<{ pixelWidth: number; pixelHeight: number; fileName: string; widthMm: number | null; artworkType: ArtworkType | null; colorRisk: number | null; fileRole: "preview" | "candidate"; confirmed: string[]; vectorInspection: VectorInspection }> = {}) => buildChecks({ pixelWidth: 2000, pixelHeight: 1200, fileName: "figure.tif", widthMm: 100, artworkType: "photo", colorRisk: 0.1, fileRole: "candidate", journal: journal(id), ...options });
+const byId = (results: ReturnType<typeof checks>, id: string) => results.find((check) => check.id === id)!;
+
+describe("source-backed preflight rules", () => {
+  it("computes effective DPI only from pixels and an entered physical width", () => {
     expect(effectiveDpi(3500, 89)).toBeCloseTo(998.9, 1);
+    expect(byId(checks("nature", { widthMm: null }), "resolution").status).toBe("input");
   });
 
-  it("flags a low-resolution diagram", () => {
-    const checks = buildChecks({ pixelWidth: 900, pixelHeight: 520, fileName: "figure.png", widthMm: 89, journal: JOURNALS[0], figureType: "diagram", colorRisk: 0.6 });
-    expect(checks.find((check) => check.id === "resolution")?.status).toBe("fail");
-    expect(checks.find((check) => check.id === "color")?.status).toBe("fail");
+  it("does not apply raster DPI to Nature vector and line artwork", () => {
+    expect(byId(checks("nature", { artworkType: "vector", fileName: "figure.pdf" }), "resolution").status).toBe("na");
+    expect(byId(checks("nature", { artworkType: "vector", fileName: "figure.svg" }), "format").status).toBe("pass");
+    expect(byId(checks("nature", { artworkType: "vector", fileName: "figure.svg", widthMm: 89 }), "width").status).toBe("pass");
+    expect(byId(checks("nature", { artworkType: "line", fileName: "figure.png" }), "format").status).toBe("fail");
   });
 
-  it("passes a compliant photo resolution", () => {
-    const checks = buildChecks({ pixelWidth: 1800, pixelHeight: 1000, fileName: "figure.jpg", widthMm: 89, journal: JOURNALS[0], figureType: "photo", colorRisk: 0.1 });
-    expect(checks.find((check) => check.id === "resolution")?.status).toBe("pass");
-    expect(checks.find((check) => check.id === "color")?.status).toBe("pass");
+  it("passes only inspected, self-contained SVG vector structure", () => {
+    const safeSvg: VectorInspection = { kind: "svg", hasVectorElements: true, hasEditableText: true, hasEmbeddedRaster: false, hasScripts: false, hasExternalReferences: false };
+    expect(byId(checks("nature", { artworkType: "vector", fileName: "figure.svg", vectorInspection: safeSvg }), "vector-structure").status).toBe("pass");
+    expect(byId(checks("nature", { artworkType: "vector", fileName: "figure.svg", vectorInspection: { ...safeSvg, hasScripts: true } }), "vector-structure").status).toBe("fail");
   });
 
-  it("separates file-derived checks from source-artwork review", () => {
-    const checks = buildChecks({ pixelWidth: 1800, pixelHeight: 1000, fileName: "figure.png", widthMm: 89, journal: JOURNALS[0], figureType: "diagram", colorRisk: 0.1 });
-    expect(checks.find((check) => check.id === "resolution")?.scope).toBe("file");
-    expect(checks.find((check) => check.id === "typography")?.scope).toBe("source");
-    expect(checks.find((check) => check.id === "editable")?.value).toBe("Requires source file");
+  it("applies Nature photographic resolution and final-size rules without grace bands", () => {
+    expect(byId(checks("nature", { pixelWidth: 1200, widthMm: 100, artworkType: "photo" }), "resolution").status).toBe("pass");
+    expect(byId(checks("nature", { pixelWidth: 1100, widthMm: 100, artworkType: "photo" }), "resolution").status).toBe("fail");
   });
 
-  it("flags a Nature main figure above the maximum height", () => {
-    const checks = buildChecks({ pixelWidth: 1000, pixelHeight: 2200, fileName: "figure.png", widthMm: 89, journal: JOURNALS[0], figureType: "diagram", colorRisk: 0.1 });
-    expect(checks.find((check) => check.id === "height")?.status).toBe("fail");
+  it("models PLOS width as a continuous 66.8–190.5 mm range", () => {
+    expect(byId(checks("plos", { widthMm: 100 }), "width").status).toBe("pass");
+    expect(byId(checks("plos", { widthMm: 60 }), "width").status).toBe("fail");
+    expect(byId(checks("plos", { widthMm: 191 }), "width").status).toBe("fail");
   });
 
-  it("describes Nature RGB as recommended rather than CMYK-required", () => {
-    const checks = buildChecks({ pixelWidth: 1800, pixelHeight: 1000, fileName: "figure.png", widthMm: 89, journal: JOURNALS[0], figureType: "photo", colorRisk: 0.1 });
-    expect(checks.find((check) => check.id === "color-mode")?.action).toContain("RGB");
-    expect(checks.find((check) => check.id === "color-mode")?.action).toContain("converted to CMYK");
+  it("enforces the published PLOS 300–600 dpi range and TIFF/EPS list", () => {
+    expect(byId(checks("plos", { pixelWidth: 1575, widthMm: 100 }), "resolution").status).toBe("pass");
+    expect(byId(checks("plos", { pixelWidth: 2756, widthMm: 100 }), "resolution").status).toBe("fail");
+    expect(byId(checks("plos", { fileName: "figure.png" }), "format").status).toBe("fail");
   });
 
-  it("only presents publisher rules as verified when an official source is attached", () => {
-    expect(JOURNALS.filter((journal) => journal.verified).every((journal) => Boolean(journal.sources.length && journal.sourceChecked))).toBe(true);
-    expect(JOURNALS.find((journal) => journal.id === "plos")?.dpi.diagram).toBe(600);
-    expect(JOURNALS.find((journal) => journal.id === "generic")?.name).toContain("Generic / Other");
+  it("separates Cell final-production resolution classes", () => {
+    expect(journal("cell").artwork.photo.resolution.minimumDpi).toBe(300);
+    expect(journal("cell").artwork.blackWhite.resolution.minimumDpi).toBe(500);
+    expect(journal("cell").artwork.line.resolution.minimumDpi).toBe(1000);
+    expect(byId(checks("cell", { widthMm: 174 }), "width").status).toBe("warn");
+    expect(byId(checks("cell", { widthMm: 175 }), "width").status).toBe("fail");
   });
 
-  it("uses official stage-specific profiles for Cell, flagship Science, and eLife", () => {
-    const cell = JOURNALS.find((journal) => journal.id === "cell")!;
-    const science = JOURNALS.find((journal) => journal.id === "science")!;
-    const elife = JOURNALS.find((journal) => journal.id === "elife")!;
-
-    expect([cell, science, elife].every((journal) => journal.verified)).toBe(true);
-    expect(cell.widthRule).toMatchObject({ kind: "options", optionsMm: [85, 114, 174] });
-    expect(cell.dpi).toEqual({ diagram: 1000, photo: 300 });
-    expect(science.name).toContain("Science (flagship)");
-    expect(science.widthRule).toMatchObject({ kind: "options", optionsMm: [57, 121, 184] });
-    expect(elife.widthRule).toMatchObject({ kind: "minimum", minimumMm: 100 });
-    expect(elife.formats).not.toContain("png");
+  it("uses Science content-specific revised-production formats", () => {
+    expect(byId(checks("science", { artworkType: "photo", fileName: "photo.tif" }), "format").status).toBe("pass");
+    expect(byId(checks("science", { artworkType: "photo", fileName: "photo.jpg" }), "format").status).toBe("fail");
+    expect(byId(checks("science", { artworkType: "combination", fileName: "mixed.pdf" }), "format").status).toBe("pass");
   });
 
-  it("checks a selected placement width against the publisher rule", () => {
-    const cell = JOURNALS.find((journal) => journal.id === "cell")!;
-    const elife = JOURNALS.find((journal) => journal.id === "elife")!;
-    const cellChecks = buildChecks({ pixelWidth: 4000, pixelHeight: 2500, fileName: "figure.pdf", widthMm: 85, journal: cell, figureType: "diagram", colorRisk: 0.1 });
-    const elifeChecks = buildChecks({ pixelWidth: 1800, pixelHeight: 1000, fileName: "figure.tif", widthMm: 90, journal: elife, figureType: "photo", colorRisk: 0.1 });
-
-    expect(cellChecks.find((check) => check.id === "width")?.status).toBe("pass");
-    expect(elifeChecks.find((check) => check.id === "width")?.status).toBe("fail");
+  it("keeps eLife structural conditions in manual review", () => {
+    const results = checks("elife", { artworkType: "vector", fileName: "figure.pdf" });
+    expect(byId(results, "format").status).toBe("pass");
+    expect(byId(results, "production").detail).toContain("PDF must be vector");
+    expect(byId(results, "production").status).toBe("warn");
   });
 
-  it("keeps Generic / Other comparisons advisory rather than publisher verdicts", () => {
-    const generic = JOURNALS.find((journal) => journal.id === "generic")!;
-    const checks = buildChecks({ pixelWidth: 900, pixelHeight: 520, fileName: "figure.png", widthMm: generic.columnWidthMm, journal: generic, figureType: "diagram", colorRisk: 0.1 });
-    expect(checks.find((check) => check.id === "resolution")?.status).toBe("warn");
-    expect(checks.find((check) => check.id === "format")?.status).toBe("warn");
-    expect(checks.find((check) => check.id === "width")?.status).toBe("warn");
+  it("never turns the generic profile into a publisher verdict", () => {
+    const results = checks("generic", { fileName: "figure.png" });
+    expect(byId(results, "width").status).toBe("warn");
+    expect(byId(results, "resolution").status).toBe("na");
+    expect(byId(results, "format").status).toBe("warn");
   });
 
-  it("summarizes only export-derived checks in the measured score", () => {
-    const checks = buildChecks({ pixelWidth: 900, pixelHeight: 520, fileName: "figure.png", widthMm: 89, journal: JOURNALS[0], figureType: "diagram", colorRisk: 0.6 });
-    const summary = summarizeChecks(checks);
+  it("labels evidence provenance and keeps colour screening unscored", () => {
+    const results = checks("nature", { colorRisk: 0.8 });
+    expect(byId(results, "width").evidence).toBe("author-entered");
+    expect(byId(results, "format").evidence).toBe("filename");
+    expect(byId(results, "color").evidence).toBe("screening");
+    expect(byId(results, "color").status).toBe("screening");
+  });
+
+  it("summarizes counts without an invented readiness percentage", () => {
+    const summary = summarizeChecks(checks("plos", { fileName: "figure.png", widthMm: 60 }));
     expect(summary.blockers).toBeGreaterThan(0);
-    expect(summary.sourceReviews).toBe(4);
-    expect(summary.verifiedPasses + summary.reviews + summary.blockers).toBe(checks.filter((check) => check.scope === "file").length);
+    expect(summary).not.toHaveProperty("score");
+    expect(summary.aligned + summary.reviews + summary.blockers + summary.inputs + summary.screenings).toBe(checks("plos", { fileName: "figure.png", widthMm: 60 }).filter((check) => check.scope === "file" && check.status !== "na" && check.status !== "observed").length);
   });
 
-  it("prioritizes measured blockers before source-artwork review", () => {
-    const checks = buildChecks({ pixelWidth: 900, pixelHeight: 520, fileName: "figure.png", widthMm: 89, journal: JOURNALS[0], figureType: "diagram", colorRisk: 0.6 });
-    const ordered = prioritizeChecks(checks);
-    expect(ordered[0].scope).toBe("file");
+  it("attaches current primary sources and explicit stages to every publisher profile", () => {
+    expect(JOURNALS.filter((item) => item.verified).every((item) => item.sources.length > 0 && item.sourceChecked && item.stage)).toBe(true);
+  });
+
+  it("prioritizes below-rule findings before manual source review", () => {
+    const ordered = prioritizeChecks(checks("plos", { fileName: "figure.png" }));
     expect(ordered[0].status).toBe("fail");
     expect(ordered.findIndex((check) => check.scope === "source")).toBeGreaterThan(ordered.findIndex((check) => check.status === "fail"));
   });
 
-  it("applies color-vision simulation matrices deterministically", () => {
-    expect(simulateColor([220, 69, 65], "deuteranopia")).toEqual([163, 175, 66]);
+  it("requires missing inputs instead of fabricating passes", () => {
+    const results = checks("nature", { widthMm: null, artworkType: null, fileRole: "preview" });
+    expect(byId(results, "width").status).toBe("input");
+    expect(byId(results, "resolution").status).toBe("input");
+    expect(byId(results, "height").status).toBe("input");
+    expect(byId(results, "format").status).toBe("input");
   });
 
-  it("finds separation loss in red-green pairs", () => {
-    expect(
-      findColorRisk([
-        [220, 69, 65],
-        [78, 163, 73],
-      ]),
-    ).toBeGreaterThan(0.4);
+  it("does not judge a raster preview as the candidate production format", () => {
+    expect(byId(checks("science", { artworkType: "vector", fileName: "preview.png", fileRole: "preview" }), "format").status).toBe("warn");
+    expect(byId(checks("science", { artworkType: "vector", fileName: "candidate.png", fileRole: "candidate" }), "format").status).toBe("fail");
   });
 
-  it("extracts common non-neutral palette colors", () => {
+  it("records manual confirmations as author attestations", () => {
+    const results = checks("cell", { confirmed: ["production", "fonts"] });
+    expect(byId(results, "production").status).toBe("pass");
+    expect(byId(results, "typography").value).toBe("Author confirmed");
+    expect(summarizeChecks(results).sourceReviews).toBe(2);
+  });
+});
+
+describe("illustrative colour screening primitives", () => {
+  it("applies the simulation deterministically", () => expect(simulateColor([220, 69, 65], "deuteranopia")).toEqual([163, 175, 66]));
+  it("computes a separation-loss signal without assigning a compliance threshold", () => expect(findColorRisk([[220, 69, 65], [78, 163, 73]])).toBeGreaterThan(0));
+  it("extracts common non-neutral palette colours", () => {
     const data = new Uint8ClampedArray([255, 255, 255, 255, 220, 69, 65, 255, 220, 69, 65, 255, 78, 163, 73, 255]);
     expect(extractPalette(data, 2)).toHaveLength(2);
-    expect(extractPalette(data, 2)[0]).toEqual([216, 72, 72]);
   });
 });

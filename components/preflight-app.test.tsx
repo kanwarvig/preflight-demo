@@ -8,11 +8,11 @@ afterEach(cleanup);
 describe("PreflightApp browser surface", () => {
   it("explains the evidence boundary before upload", () => {
     render(<PreflightApp />);
-    expect(screen.getByRole("heading", { name: /submission-ready plan/i })).toBeInTheDocument();
-    expect(screen.getByText("Export-derived")).toBeInTheDocument();
-    expect(screen.getByText("Source-artwork only")).toBeInTheDocument();
-    expect(screen.getByText("BioRender concept")).toBeInTheDocument();
-    expect(screen.getByText("Source-backed rules")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /evidence-backed preflight/i })).toBeInTheDocument();
+    expect(screen.getByText("Observed + computed")).toBeInTheDocument();
+    expect(screen.getByText("Filename + source review")).toBeInTheDocument();
+    expect(screen.getByText("Screening + BioRender concept")).toBeInTheDocument();
+    expect(screen.getByText("Primary-source profile")).toBeInTheDocument();
   });
 
   it("opens the file chooser from the visible action", () => {

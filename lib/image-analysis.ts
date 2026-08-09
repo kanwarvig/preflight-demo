@@ -1,4 +1,4 @@
-import { extractPalette, findColorRisk, simulateColor, type PaletteColor, type Simulation } from "@/lib/preflight";
+import { extractPalette, findColorRisk, simulateColor, type PaletteColor, type Simulation, type VectorInspection } from "@/lib/preflight";
 
 export type ImageAnalysis = {
   width: number;
@@ -7,20 +7,45 @@ export type ImageAnalysis = {
   simulationUrls: Record<Simulation, string>;
   palette: PaletteColor[];
   colorRisk: number | null;
+  vectorInspection?: VectorInspection;
 };
 
 const MAX_ANALYSIS_EDGE = 640;
 const PREVIEW_WIDTH = 420;
 
-function canvasFor(bitmap: ImageBitmap, maxWidth: number) {
-  const scale = Math.min(1, maxWidth / bitmap.width);
+type DecodedImage = ImageBitmap | HTMLImageElement;
+
+function decodedSize(image: DecodedImage) {
+  return image instanceof ImageBitmap ? { width: image.width, height: image.height } : { width: image.naturalWidth, height: image.naturalHeight };
+}
+
+function canvasFor(image: DecodedImage, maxWidth: number) {
+  const size = decodedSize(image);
+  const scale = Math.min(1, maxWidth / size.width);
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.width = Math.max(1, Math.round(size.width * scale));
+  canvas.height = Math.max(1, Math.round(size.height * scale));
   const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) throw new Error("Canvas analysis is unavailable in this browser.");
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
   return { canvas, context };
+}
+
+async function decodeImage(file: File): Promise<{ image: DecodedImage; close: () => void }> {
+  if (file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg")) {
+    const url = URL.createObjectURL(file);
+    const image = new window.Image();
+    image.src = url;
+    try {
+      await image.decode();
+      return { image, close: () => URL.revokeObjectURL(url) };
+    } catch (error) {
+      URL.revokeObjectURL(url);
+      throw error;
+    }
+  }
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  return { image: bitmap, close: () => bitmap.close() };
 }
 
 function simulationDataUrl(source: HTMLCanvasElement, type: Simulation) {
@@ -42,20 +67,35 @@ function simulationDataUrl(source: HTMLCanvasElement, type: Simulation) {
 }
 
 export async function analyzeImage(file: File): Promise<ImageAnalysis> {
-  let bitmap: ImageBitmap;
+  let decoded: Awaited<ReturnType<typeof decodeImage>>;
   try {
-    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    decoded = await decodeImage(file);
   } catch {
-    throw new Error("This browser could not decode the image. Try a PNG or JPEG export; TIFF support varies by browser.");
+    throw new Error("This browser could not decode the image. Try a plain SVG, PNG, or JPEG export; TIFF support varies by browser.");
   }
   try {
-    const analysis = canvasFor(bitmap, MAX_ANALYSIS_EDGE);
+    let vectorInspection: VectorInspection | undefined;
+    if (file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg")) {
+      const document = new DOMParser().parseFromString(await file.text(), "image/svg+xml");
+      if (document.querySelector("parsererror") || document.documentElement.localName !== "svg") throw new Error("The SVG document is not valid XML.");
+      const linkedElements = [...document.querySelectorAll("image, use")];
+      vectorInspection = {
+        kind: "svg",
+        hasVectorElements: Boolean(document.querySelector("path, rect, circle, ellipse, line, polyline, polygon, text")),
+        hasEditableText: Boolean(document.querySelector("text")),
+        hasEmbeddedRaster: Boolean(document.querySelector("image")),
+        hasScripts: Boolean(document.querySelector("script")),
+        hasExternalReferences: linkedElements.some((element) => { const href = element.getAttribute("href") ?? element.getAttribute("xlink:href") ?? ""; return Boolean(href && !href.startsWith("#") && !href.startsWith("data:")); }),
+      };
+    }
+    const size = decodedSize(decoded.image);
+    const analysis = canvasFor(decoded.image, MAX_ANALYSIS_EDGE);
     const pixels = analysis.context.getImageData(0, 0, analysis.canvas.width, analysis.canvas.height);
     const palette = extractPalette(pixels.data);
-    const preview = canvasFor(bitmap, PREVIEW_WIDTH).canvas;
+    const preview = canvasFor(decoded.image, PREVIEW_WIDTH).canvas;
     return {
-      width: bitmap.width,
-      height: bitmap.height,
+      width: size.width,
+      height: size.height,
       previewUrl: preview.toDataURL("image/jpeg", 0.9),
       simulationUrls: {
         deuteranopia: simulationDataUrl(preview, "deuteranopia"),
@@ -63,9 +103,10 @@ export async function analyzeImage(file: File): Promise<ImageAnalysis> {
       },
       palette,
       colorRisk: findColorRisk(palette),
+      vectorInspection,
     };
   } finally {
-    bitmap.close();
+    decoded.close();
   }
 }
 

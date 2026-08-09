@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="89mm" height="70mm" viewBox="0 0 336 265" role="img" aria-labelledby="title desc">
+  <title id="title">Example Nature-width editable signalling diagram</title>
+  <desc id="desc">A two-panel vector diagram showing ligand-induced receptor activation and a quantified response.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,4 L0,8 Z" fill="#202124"/>
+    </marker>
+  </defs>
+  <rect width="336" height="265" fill="#ffffff"/>
+
+  <g font-family="Arial, Helvetica, sans-serif" fill="#202124">
+    <text x="8" y="15" font-size="10.667" font-weight="700">a</text>
+    <text x="176" y="15" font-size="10.667" font-weight="700">b</text>
+
+    <g stroke="#202124" stroke-width="1.2" fill="none">
+      <path d="M20 167 H154"/>
+      <path d="M86 151 V121"/>
+      <path d="M105 151 V121"/>
+      <path d="M80 121 Q95 101 111 121" fill="#56b4e9"/>
+      <path d="M95 89 V107" marker-end="url(#arrow)"/>
+      <circle cx="95" cy="74" r="12" fill="#e69f00"/>
+      <path d="M95 173 V203" marker-end="url(#arrow)"/>
+      <rect x="54" y="211" width="82" height="28" rx="4" fill="#009e73"/>
+    </g>
+    <text x="95" y="77" text-anchor="middle" font-size="9.333">Ligand</text>
+    <text x="95" y="143" text-anchor="middle" font-size="9.333">Receptor</text>
+    <text x="95" y="228" text-anchor="middle" font-size="9.333" fill="#ffffff">Gene response</text>
+
+    <g transform="translate(190 32)">
+      <path d="M0 180 H126 M0 180 V8" stroke="#202124" stroke-width="1.2" fill="none"/>
+      <rect x="18" y="122" width="32" height="58" fill="#56b4e9" stroke="#202124" stroke-width="1.2"/>
+      <rect x="76" y="48" width="32" height="132" fill="#e69f00" stroke="#202124" stroke-width="1.2"/>
+      <path d="M34 116 V103 M28 103 H40" stroke="#202124" stroke-width="1.2"/>
+      <path d="M92 42 V29 M86 29 H98" stroke="#202124" stroke-width="1.2"/>
+      <text x="34" y="197" text-anchor="middle" font-size="9.333">Control</text>
+      <text x="92" y="197" text-anchor="middle" font-size="9.333">Ligand</text>
+      <text x="-82" y="-8" transform="rotate(-90)" text-anchor="middle" font-size="9.333">Relative expression</text>
+      <text x="63" y="216" text-anchor="middle" font-size="9.333">Condition</text>
+    </g>
+  </g>
+</svg>
