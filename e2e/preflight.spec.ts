@@ -140,3 +140,18 @@ test("shows an honest Nature match and gap showcase", async ({ page }) => {
   await expect(page.getByRole("row", { name: /Filename extension/ })).toContainText("candidate file extension is not listed");
   await page.screenshot({ path: "test-results/nature-gap-showcase.png", fullPage: true });
 });
+
+test("shows the mock pre-export catch and source handoff without overstating evidence", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1200 });
+  await page.goto("/");
+  await expect(page.getByTestId("guided-preexport")).toContainText("Not a live BioRender connection");
+  await page.getByRole("button", { name: "See the 10-second catch" }).click();
+
+  await expect(page.getByRole("row", { name: /Resolution/ })).toContainText("137 dpi");
+  await expect(page.getByRole("row", { name: /Resolution/ }).getByLabel("Outside encoded rule")).toBeVisible();
+  await expect(page.getByTestId("mock-source-handoff")).toContainText("Imported from BioRender (concept)");
+  await expect(page.getByTestId("mock-source-handoff")).toContainText("BR-MOCK-042");
+  await expect(page.getByTestId("mock-source-handoff")).toContainText("Source-confirmed (mock); not inspected");
+  await expect(page.getByText(/does not access BioRender, alter artwork, convert formats, certify a submission, or imply journal approval/i)).toBeVisible();
+  await page.screenshot({ path: "test-results/guided-preexport-catch.png", fullPage: true });
+});

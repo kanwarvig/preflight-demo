@@ -13,6 +13,9 @@ describe("PreflightApp browser surface", () => {
     expect(screen.getByText("Filename + source review")).toBeInTheDocument();
     expect(screen.getByText("Screening + BioRender concept")).toBeInTheDocument();
     expect(screen.getByText("Primary-source profile")).toBeInTheDocument();
+    expect(screen.getByTestId("guided-preexport")).toHaveTextContent("Pre-export concept · Mock");
+    expect(screen.getByText("Not a live BioRender connection")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /see the 10-second catch/i })).toBeInTheDocument();
   });
 
   it("opens the file chooser from the visible action", () => {

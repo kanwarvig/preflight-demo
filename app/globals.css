@@ -40,26 +40,26 @@
   --card-foreground: #17191c;
   --popover: #ffffff;
   --popover-foreground: #17191c;
-  --primary: #17191c;
+  --primary: #1859a9;
   --primary-foreground: #ffffff;
   --secondary: #fafafb;
   --secondary-foreground: #17191c;
   --muted: #f2f2f3;
   --muted-foreground: #777b86;
-  --accent: #fbe1d1;
-  --accent-foreground: #5d2a1a;
+  --accent: #dcecff;
+  --accent-foreground: #163d70;
   --destructive: oklch(.58 .23 27);
   --border: #e8e8e9;
   --input: #ececec;
   --ring: #17191c;
   --radius: 1.5rem;
-  --paper: #ffffff;
-  --mist: #f2f2f3;
-  --fog: #fafafb;
+  --paper: #fffefa;
+  --mist: #eef5fc;
+  --fog: #f7faff;
   --slate: #777b86;
   --ash: #979799;
-  --peach: #fbe1d1;
-  --sienna: #5d2a1a;
+  --peach: #dcecff;
+  --sienna: #174f91;
   --artifact-shadow: 0 0 0 1px rgba(4,23,43,.05), 0 20px 25px -5px rgba(0,0,0,.10), 0 8px 10px -6px rgba(0,0,0,.10);
 }
 
@@ -127,6 +127,20 @@
 .editorial-root .upload-artifact [data-slot="button"]:last-of-type { background: transparent !important; border-color: var(--foreground) !important; color: var(--foreground) !important; }
 .editorial-root footer { background: var(--fog) !important; border-color: transparent !important; margin-top: 80px; }
 .workflow-guide { box-shadow: 0 12px 28px rgb(23 25 28 / .05); }
+.guided-preexport {
+  color: #102b4d;
+  background:
+    radial-gradient(circle at 88% 18%, rgb(40 139 251 / .18), transparent 28%),
+    linear-gradient(135deg, #eef7ff 0%, #f8fbff 58%, #fffefa 100%);
+  box-shadow: 0 22px 55px rgb(24 89 169 / .14) !important;
+}
+.guided-preexport [data-slot="badge"] { background: #d8ebff; color: #174f91; }
+.guided-preexport .guided-primary { background: #1859a9 !important; color: white !important; }
+.guided-preexport .guided-primary:hover { background: #134a8e !important; }
+.editorial-root a { color: #1859a9; }
+.editorial-root [class*="text-indigo"] { color: #174f91 !important; }
+.editorial-root [class*="bg-indigo"] { background: #1859a9 !important; }
+.editorial-root [class*="border-indigo"] { border-color: #c9def5 !important; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
