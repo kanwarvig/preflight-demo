@@ -133,6 +133,8 @@
     radial-gradient(circle at 88% 18%, rgb(40 139 251 / .18), transparent 28%),
     linear-gradient(135deg, #eef7ff 0%, #f8fbff 58%, #fffefa 100%);
   box-shadow: 0 22px 55px rgb(24 89 169 / .14) !important;
+  outline: 1px solid rgb(24 89 169 / .08);
+  outline-offset: -1px;
 }
 .guided-preexport [data-slot="badge"] { background: #d8ebff; color: #174f91; }
 .guided-preexport .guided-primary { background: #1859a9 !important; color: white !important; }
