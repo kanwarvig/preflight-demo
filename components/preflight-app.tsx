@@ -12,9 +12,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { analyzeImage, createSampleFile, type ImageAnalysis } from "@/lib/image-analysis";
 import { ARTWORK_LABELS, buildChecks, effectiveDpi, getExtension, JOURNALS, prioritizeChecks, summarizeChecks, type ArtworkType, type CheckResult, type Journal } from "@/lib/preflight";
 import { cn } from "@/lib/utils";
+import { useDepthHover } from "@/lib/use-depth-hover";
 
 type SourceContext = { diagramType: string; exportMethod: string; sourceReference: string; editableLabels: string };
-type FigureRecord = { id: string; fileName: string; analysis: ImageAnalysis; artworkType: ArtworkType | null; widthMm: number | null; fileRole: "preview" | "candidate"; confirmed: string[]; sourceContext?: SourceContext };
+type FigureRecord = { id: string; fileName: string; analysis: ImageAnalysis; artworkType: ArtworkType | null; widthMm: number | null; fileRole: "preview" | "candidate"; confirmed: string[]; sourceContext?: SourceContext; demoConfirmed?: boolean };
 type Phase = "idle" | "analyzing" | "ready" | "error";
 
 const SOURCE_CONFIRMATIONS: Record<string, string> = {
@@ -26,7 +27,7 @@ const SOURCE_CONFIRMATIONS: Record<string, string> = {
 
 function fileChecks(figure: FigureRecord, journalId: string) {
   const journal = JOURNALS.find((item) => item.id === journalId) ?? JOURNALS[0];
-  return buildChecks({ pixelWidth: figure.analysis.width, pixelHeight: figure.analysis.height, fileName: figure.fileName, widthMm: figure.widthMm, journal, artworkType: figure.artworkType, colorRisk: figure.analysis.colorRisk, fileRole: figure.fileRole, confirmed: figure.confirmed, vectorInspection: figure.analysis.vectorInspection });
+  return buildChecks({ pixelWidth: figure.analysis.width, pixelHeight: figure.analysis.height, fileName: figure.fileName, widthMm: figure.widthMm, journal, artworkType: figure.artworkType, colorRisk: figure.analysis.colorRisk, fileRole: figure.fileRole, confirmed: figure.confirmed, vectorInspection: figure.analysis.vectorInspection, colorProfile: figure.analysis.colorProfile }).map((check) => figure.demoConfirmed && check.scope === "source" && check.status === "pass" ? { ...check, value: "Demo confirmation (simulated)", action: `Synthetic demo scenario; this confirmation is simulated. ${check.action}` } : check);
 }
 
 function createReport(figures: FigureRecord[], journalId: string) {
@@ -44,11 +45,27 @@ function createReport(figures: FigureRecord[], journalId: string) {
 function escapeHtml(value: string) { return value.replace(/[&<>'"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[character] ?? character); }
 
 function UploadZone({ phase, onFiles, onSample, onNatureMatch, onNatureGap }: { phase: Phase; onFiles: (files: File[]) => void; onSample: () => void; onNatureMatch: () => void; onNatureGap: () => void }) {
+  const depth = useDepthHover(2);
   const onDrop = useCallback((accepted: File[], rejected: FileRejection[]) => { if (accepted.length) onFiles(accepted); else if (rejected.length) alert("Use SVG, PNG, JPEG, WebP, or browser-supported TIFF files up to 25 MB each."); }, [onFiles]);
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({ onDrop, noClick: true, noKeyboard: true, maxSize: 25 * 1024 * 1024, accept: { "image/svg+xml": [".svg"], "image/png": [".png"], "image/jpeg": [".jpg", ".jpeg"], "image/webp": [".webp"], "image/tiff": [".tif", ".tiff"] } });
-  return <div {...getRootProps({ className: cn("artifact upload-artifact relative grid min-h-64 place-items-center p-8 text-center transition-transform", isDragActive && "-translate-y-1 ring-4 ring-[#fbe1d1]") })}>
+  return <div {...depth} className="depth-surface upload-surface"><div {...getRootProps({ className: cn("artifact upload-artifact relative grid min-h-64 place-items-center p-8 text-center", isDragActive && "is-dragging") })}>
     <input {...getInputProps()} aria-label="Choose scientific figure images" />
     <div><span className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-cyan-300/10 text-cyan-200">{phase === "analyzing" ? <LoaderCircle className="size-5 animate-spin" /> : <ScanLine className="size-5" />}</span><h2 className="text-xl font-semibold">{phase === "analyzing" ? "Inspecting locally…" : "Drop the manuscript figure set"}</h2><p className="mt-2 text-sm text-slate-400">Add one figure or a batch. Plain SVG is supported for editable vector inspection; PDF, AI, EPS, and PS require source-file review.</p><div className="mt-5 flex flex-wrap justify-center gap-2"><Button onClick={open} disabled={phase === "analyzing"} className="bg-cyan-300 text-slate-950 hover:bg-cyan-200"><Upload className="size-4" /> Choose files</Button><Button onClick={onNatureMatch} disabled={phase === "analyzing"} variant="outline" className="border-emerald-500/50 bg-emerald-950/40 text-emerald-100 hover:bg-emerald-900/60 hover:text-white"><Check className="size-4" /> Load Nature match</Button><Button onClick={onNatureGap} disabled={phase === "analyzing"} variant="outline" className="border-amber-500/50 bg-amber-950/30 text-amber-100 hover:bg-amber-900/50 hover:text-white"><AlertTriangle className="size-4" /> Load Nature gap</Button><Button onClick={onSample} disabled={phase === "analyzing"} variant="ghost" className="text-slate-400 hover:bg-slate-800 hover:text-white"><FlaskConical className="size-4" /> Load blank sample</Button></div></div>
+  </div></div>;
+}
+
+function FigureSculpture() {
+  const depth = useDepthHover(9);
+  return <div {...depth} className="figure-sculpture depth-surface" aria-label="Illustrative editable figure">
+    <div className="figure-sheet sheet-back" aria-hidden="true" />
+    <div className="figure-sheet sheet-middle" aria-hidden="true" />
+    <div className="figure-sheet sheet-front">
+      <div className="sheet-heading"><span>Figure 01</span><span>Vector artwork</span></div>
+      <Image src="/sample-assets/nature-editable-vector-sample.svg" alt="Illustrative signalling pathway and response chart" width={336} height={265} priority />
+      <div className="sheet-caption"><span className="sheet-dot" />Editable source. Clearer decisions.</div>
+    </div>
+    <div className="figure-coordinate coordinate-top" aria-hidden="true">89 mm</div>
+    <div className="figure-coordinate coordinate-bottom" aria-hidden="true">Source → export → review</div>
   </div>;
 }
 
@@ -129,12 +146,19 @@ function Comparison({ figure, checks, journal }: { figure: FigureRecord; checks:
       status: color?.status ?? "warn",
       why: "Unvalidated dominant-colour screening only; never a publisher compliance result.",
     },
+    ...checks.filter((check) => check.id === "embedded-color-profile").map((profile) => ({
+      label: "Uploaded color profile",
+      current: profile.value,
+      target: colorMode?.detail ?? "Confirm the publisher target",
+      status: profile.status,
+      why: "Read from the uploaded file. This does not establish the profile of a separate production export.",
+    })),
     {
       label: "Color mode",
-      current: colorMode?.value ?? "Not readable from this preview",
+      current: colorMode?.value ?? "Production file requires review",
       target: colorMode?.detail ?? "Confirm the publisher target",
       status: colorMode?.status ?? "warn",
-      why: "The browser cannot reliably read the production file's embedded color profile.",
+      why: "Confirm the journal requirements on the production export.",
     },
     {
       label: "Text and editability",
@@ -158,6 +182,7 @@ function Comparison({ figure, checks, journal }: { figure: FigureRecord; checks:
       <CardHeader>
         <p className="font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-primary">Preflight comparison</p>
         <CardTitle className="text-lg">Observed, computed, entered, and unresolved evidence</CardTitle>
+        {figure.demoConfirmed && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">Green demo scenario: source reviews are pre-confirmed for this synthetic example. Color mode and text/editability confirmations are simulated, not verified from the upload. Colour accessibility remains a screening, and raster DPI is not applicable to vector artwork.</p>}
         <CardDescription>{journalVerified ? `${journal.stage}. A green row means only that the stated encoded check is met; it is not certification.` : "Exploratory planning only. No publisher verdict is produced."}</CardDescription>
       </CardHeader>
       <CardContent className="overflow-x-auto pt-0">
@@ -234,7 +259,7 @@ export function PreflightApp() {
       const fileName = source.split("/").pop()!;
       const file = new File([blob], fileName, { type: blob.type || (kind === "match" ? "image/svg+xml" : "image/png") });
       const analysis = await analyzeImage(file);
-      const record: FigureRecord = { id: crypto.randomUUID(), fileName, analysis, artworkType: "vector", widthMm: 89, fileRole: "candidate", confirmed: [] };
+      const record: FigureRecord = { id: crypto.randomUUID(), fileName, analysis, artworkType: "vector", widthMm: 89, fileRole: "candidate", confirmed: kind === "match" ? Object.keys(SOURCE_CONFIRMATIONS) : [], demoConfirmed: kind === "match" };
       setFigures((current) => [...current, record]); setSelectedId(record.id); setWorkspaceStep("compare"); setPhase("ready");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "The showcase asset could not be loaded."); setPhase("error"); }
   }, []);
@@ -260,8 +285,14 @@ export function PreflightApp() {
   return <main id="top" className="editorial-root scientific-grid min-h-screen text-[#17191c]">
     <header className="border-b border-slate-800 bg-slate-950 text-white"><div className="mx-auto flex max-w-[1500px] items-center justify-between px-4 py-3 sm:px-6"><div className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-md border border-cyan-200/20 bg-cyan-300/10"><Microscope className="size-5 text-cyan-300" /></span><div><p className="font-mono text-xs font-semibold tracking-[.2em] text-cyan-200">PREFLIGHT</p><p className="text-[11px] text-slate-500">Manuscript figure readiness</p></div></div><div className="flex items-center gap-2 text-xs text-slate-400"><ShieldCheck className="size-4 text-emerald-400" /> Local-only analysis</div></div></header>
     <div className="editorial-shell mx-auto px-4 py-10 sm:px-6 lg:py-16">
-      <div className="mb-12 flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between"><div><p className="editorial-kicker">Publication workspace</p><h1 className="editorial-display mt-4 max-w-4xl">An evidence-backed <em>preflight</em> for scientific figures.</h1><p className="mt-6 max-w-2xl text-[17px] leading-[1.5] text-[#777b86]">Compare observable export facts with stage- and artwork-specific publisher guidance, then resolve everything that still requires the production source.</p></div>{figures.length > 0 && <div className="flex gap-2"><Button variant="outline" className="pill-action bg-white" onClick={downloadReport}><Download className="size-4" /> Export report</Button><Button className="pill-action" onClick={shareReport}><Share2 className="size-4" /> Share</Button></div>}</div>
-      {figures.length === 0 && <div className="mb-5"><GuidedPreExport phase={phase} onRun={runGuidedPreExport} /></div>}
+      <div className={cn("workspace-hero", figures.length > 0 && "workspace-hero-compact")}>
+        <div className="hero-copy"><p className="editorial-kicker"><span className="workspace-indicator" />Publication workspace</p><h1 className="editorial-display mt-4">An evidence-backed preflight for scientific figures.</h1><p className="hero-description">Compare observable export facts with publisher guidance. Bring the figure, the target, and the decisions into one workspace.</p>
+          {figures.length === 0 && <GuidedPreExport phase={phase} onRun={runGuidedPreExport} />}
+        </div>
+        {figures.length === 0 ? <FigureSculpture /> : <div className="hero-actions flex gap-2"><Button variant="outline" className="pill-action bg-white" onClick={downloadReport}><Download className="size-4" /> Export report</Button><Button className="pill-action" onClick={shareReport}><Share2 className="size-4" /> Share</Button></div>}
+      </div>
+      <div className="workbench">
+      <div className="workbench-heading"><div><span className="workspace-indicator" /><span>Your figure workbench</span></div><span>Files stay on this device</span></div>
       <Card className="mb-5 overflow-hidden border-0 bg-slate-900 text-white shadow-xl"><CardContent className="grid gap-0 p-0 md:grid-cols-[220px_1fr_auto]"><div className="flex items-center gap-3 border-b border-slate-700 bg-slate-950 px-5 py-4 md:border-b-0 md:border-r"><BookOpen className="size-5 text-cyan-300" /><div><p className="font-mono text-[10px] uppercase tracking-wider text-slate-500">Comparison profile</p><p className="text-sm font-semibold">Journal and stage</p></div></div><div className="px-4 py-3"><Select value={journalId} onValueChange={changeJournal}><SelectTrigger className="border-slate-700 bg-slate-800 text-white"><SelectValue /></SelectTrigger><SelectContent>{JOURNALS.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></div><div className="border-t border-slate-700 px-5 py-3 md:border-l md:border-t-0"><div className="flex items-center gap-2"><Badge className={journal.verified ? "bg-cyan-300 text-slate-950" : "bg-amber-200 text-amber-950"}>{journal.verified ? "Primary-source profile" : "No publisher rules"}</Badge>{journal.sources[0] && <a href={journal.sources[0].url} target="_blank" rel="noreferrer" className="text-xs text-slate-400 hover:text-white" aria-label="Open primary profile source"><ExternalLink className="size-4" /></a>}</div><p className="mt-1 text-xs leading-4 text-slate-400">{journal.verified ? `${journal.stage}; linked guidance checked ${journal.sourceChecked}.` : "No target values are encoded — consult the journal’s current instructions."}</p></div></CardContent></Card>
       {figures.length > 0 && <section aria-label="Preflight workflow" className="workflow-guide mb-5 grid gap-px overflow-hidden rounded-[20px] border border-[#e8e8e9] bg-[#e8e8e9] sm:grid-cols-2 xl:grid-cols-4">
         {[["01", "Create and export", "Build the figure in BioRender, then export the artwork you intend to submit."], ["02", "Choose the journal", "Start with a target so every resolution and sizing check has context."], ["03", "Upload exported figures", "Preflight measures the files on this device and separates facts from source-only review."], ["04", "Compare with the target", "Check resolution, placement width, format, color signal, and the highest-priority gaps."]].map(([step, title, body]) => <div key={step} className="bg-white p-4 sm:p-5"><p className="font-mono text-[10px] font-bold tracking-[.18em] text-primary">STEP {step}</p><h2 className="mt-2 text-lg font-semibold text-[#17191c]">{title}</h2><p className="mt-1.5 text-sm leading-6 text-[#777b86]">{body}</p></div>)}
@@ -292,6 +323,7 @@ export function PreflightApp() {
         </div>
       </>}
       {error && <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
+      </div>
     </div>
     <footer className="border-t bg-white"><div className="mx-auto flex max-w-[1500px] flex-col gap-2 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between"><p>Functional concept · Not an official BioRender product · No format conversion</p><a href="#top" className="inline-flex items-center gap-1">Back to top <ArrowRight className="size-3 -rotate-90" /></a></div></footer>
   </main>;

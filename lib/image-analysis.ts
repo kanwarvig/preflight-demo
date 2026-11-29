@@ -1,4 +1,5 @@
 import { extractPalette, findColorRisk, simulateColor, type PaletteColor, type Simulation, type VectorInspection } from "@/lib/preflight";
+import { readColorProfile, type ColorProfile } from "@/lib/color-profile";
 
 export type ImageAnalysis = {
   width: number;
@@ -7,6 +8,7 @@ export type ImageAnalysis = {
   simulationUrls: Record<Simulation, string>;
   palette: PaletteColor[];
   colorRisk: number | null;
+  colorProfile?: ColorProfile;
   vectorInspection?: VectorInspection;
 };
 
@@ -67,6 +69,7 @@ function simulationDataUrl(source: HTMLCanvasElement, type: Simulation) {
 }
 
 export async function analyzeImage(file: File): Promise<ImageAnalysis> {
+  const colorProfile = readColorProfile(file);
   let decoded: Awaited<ReturnType<typeof decodeImage>>;
   try {
     decoded = await decodeImage(file);
@@ -103,6 +106,7 @@ export async function analyzeImage(file: File): Promise<ImageAnalysis> {
       },
       palette,
       colorRisk: findColorRisk(palette),
+      colorProfile: await colorProfile,
       vectorInspection,
     };
   } finally {

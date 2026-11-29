@@ -121,12 +121,19 @@ test("accepts the downloadable Nature editable-vector sample", async ({ page }) 
   await expect(page.getByRole("row", { name: /SVG vector structure/ }).getByLabel("Meets encoded check")).toBeVisible();
   await expect(page.getByRole("row", { name: /Placement width/ }).getByLabel("Meets encoded check")).toBeVisible();
   await expect(page.getByRole("row", { name: /Resolution/ }).getByLabel("Not applicable")).toBeVisible();
+  await expect(page.getByRole("row", { name: /Color mode/ }).getByLabel("Manual review")).toBeVisible();
+  await expect(page.getByRole("row", { name: /Text and editability/ }).getByLabel("Manual review")).toBeVisible();
 });
 
 test("shows an honest Nature match and gap showcase", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Load Nature match" }).click();
   await expect(page.getByTestId("comparison-outcome")).toContainText("file-based checks align");
+  await expect(page.getByRole("status")).toContainText("confirmations are simulated");
+  for (const name of [/Color mode/, /Text and editability/]) {
+    await expect(page.getByRole("row", { name }).getByLabel("Meets encoded check")).toBeVisible();
+    await expect(page.getByRole("row", { name })).toContainText("Demo confirmation (simulated)");
+  }
   await expect(page.getByRole("row", { name: /Filename extension/ }).getByLabel("Meets encoded check")).toBeVisible();
   await expect(page.getByRole("row", { name: /SVG vector structure/ })).toContainText("editable text found");
   await expect(page.getByRole("row", { name: /Resolution/ }).getByLabel("Not applicable")).toBeVisible();
